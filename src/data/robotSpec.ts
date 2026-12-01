@@ -1,0 +1,853 @@
+export type PartCategory =
+  | 'laser_formex'
+  | 'laser_mica'
+  | 'petg_3d'
+  | 'launcher'
+  | 'flag'
+  | 'motor_drive'
+  | 'electronics'
+  | 'balls';
+
+export type RobotPose = 'assembled' | 'exploded' | 'load' | 'fire';
+
+export interface RobotPartSpec {
+  id: string;
+  code: string;
+  name: string;
+  category: PartCategory;
+  material: string;
+  thicknessMm?: number;
+  dimensionsMm: string;
+  assembledCenter: [number, number, number]; // Spec (X, Y, Z) in mm
+  explodeVector: [number, number, number]; // Spec (dx, dy, dz) in mm at 100%
+  colorSwatch: string;
+  colorLabel: string;
+  assemblyStep: number;
+  notes: string;
+  p0Fixes?: string[];
+  pendingV2?: boolean;
+}
+
+export interface AssemblyStepSpec {
+  step: number;
+  title: string;
+  partIds: string[];
+  tool: string;
+  check: string;
+}
+
+export interface MaterialLegendItem {
+  key: string;
+  label: string;
+  swatch: string;
+  border?: string;
+}
+
+/** Scale factor: 100 mm in CAD spec = 1.0 Three.js world unit */
+export const MM_SCALE = 0.01;
+
+/** Robot horizontal center offset in mm: X=120, Y=150, Z=0 (floor) */
+export const ROBOT_CENTER_X = 120;
+export const ROBOT_CENTER_Y = 150;
+
+/**
+ * Convert CAD spec coordinate (mm) -> Three.js world coordinate (meters*10)
+ * Spec: X=0..240 (left->right from rear), Y=0..300 (front->rear), Z=0..352 (floor->up)
+ * Three.js: +X = right, +Y = up, +Z = rear (-Z = front)
+ */
+export function specToThree(sx: number, sy: number, sz: number): [number, number, number] {
+  return [
+    (sx - ROBOT_CENTER_X) * MM_SCALE,
+    sz * MM_SCALE,
+    (sy - ROBOT_CENTER_Y) * MM_SCALE,
+  ];
+}
+
+export function vecSpecToThree(dx: number, dy: number, dz: number): [number, number, number] {
+  return [dx * MM_SCALE, dz * MM_SCALE, dy * MM_SCALE];
+}
+
+export const MATERIAL_LEGEND: MaterialLegendItem[] = [
+  { key: 'formex', label: 'Formex 10 mm', swatch: '#8fd1a6' },
+  { key: 'mica', label: 'Mica trong 5 mm', swatch: '#7dd3fc', border: '#0284c7' },
+  { key: 'petg', label: 'In 3D PETG', swatch: '#ea6c1e' },
+  { key: 'tt_yellow', label: 'Động cơ TT', swatch: '#eab308' },
+  { key: 'servo_blue', label: 'Servo SG90/MG996R', swatch: '#2563eb' },
+  { key: 'pvc_white', label: 'Ống PVC / Cột cờ', swatch: '#f1f5f9', border: '#94a3b8' },
+  { key: 'black', label: 'Bánh xe / Cảm biến', swatch: '#1e242b' },
+  { key: 'pcb_green', label: 'Mạch ThingBot / Pin', swatch: '#15803d' },
+];
+
+export const ROBOT_PARTS: RobotPartSpec[] = [
+  // === 3.1 Tấm cắt laser (Formex 10 mm / Mica 5 mm) ===
+  {
+    id: 'P01',
+    code: 'P01',
+    name: 'Đế gầm',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '240 × 300 × 10',
+    assembledCenter: [120, 150, 40],
+    explodeVector: [0, 0, -120],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 1,
+    notes:
+      'Gồm 2 rãnh xuyên bánh xe (X 0–35 & 205–240, Y 195–265), 12 lỗ vít M3 Ø3,2 căn thẳng hàng với bát gá Q02, 4 lỗ khay pin ở Y 265–285 và 2 lỗ bánh đa hướng trước.',
+    p0Fixes: ['SỬA P0-04: mở rãnh bánh Ø65', 'SỬA P0-05: dời lỗ pin ra sau', 'SỬA P0-09: căn lỗ vít thẳng vách'],
+  },
+  {
+    id: 'P02',
+    code: 'P02',
+    name: 'Vách hông trái',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '10 × 300 × 125',
+    assembledCenter: [5, 150, 82.5],
+    explodeVector: [-100, 0, 0],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 2,
+    notes:
+      'Khoét vòm bánh xe 70×45 mm (bo đỉnh R10, Y 195–265, Z 20–65), lỗ trục M1 Ø8 tại (Y=230, Z=32,5), lỗ trục con lăn M3 Ø8 tại (Y=15, Z=55) và lỗ bát gá Q02.',
+    p0Fixes: ['SỬA P0-04: vòm bánh xe qua vách'],
+  },
+  {
+    id: 'P03',
+    code: 'P03',
+    name: 'Vách hông phải',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '10 × 300 × 125',
+    assembledCenter: [235, 150, 82.5],
+    explodeVector: [100, 0, 0],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 2,
+    notes:
+      'Đối xứng P02 qua trục giữa (không có lỗ con lăn M3). Khoét vòm bánh phải Ø65, lỗ trục M2 Ø8 và lỗ bắt 6 bát gá góc Q02.',
+    p0Fixes: ['SỬA P0-04: vòm bánh xe qua vách'],
+  },
+  {
+    id: 'P04',
+    code: 'P04',
+    name: 'Tấm trước (cửa hút)',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '220 × 10 × 120',
+    assembledCenter: [120, 5, 85],
+    explodeVector: [0, -100, 0],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 5,
+    notes:
+      'Khoét cửa hút bóng hình chữ nhật 200 × 50 mm phía dưới cho bóng bàn Ø40 đi vào mượt. Động cơ M3 nằm hoàn toàn sau tấm (Y 15–80) nên không va chạm.',
+    p0Fixes: ['SỬA P0-03: không lòi động cơ M3'],
+  },
+  {
+    id: 'P05',
+    code: 'P05',
+    name: 'Tấm sau',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '220 × 10 × 120',
+    assembledCenter: [120, 295, 85],
+    explodeVector: [0, 100, 0],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 5,
+    notes:
+      'Có lỗ công tắc nguồn Ø12 ở tâm trên (110, 90) và 2 lỗ luồn dây Ø8 tại (30, 90) & (190, 90). Nằm gọn trong mặt phẳng Y=300.',
+  },
+  {
+    id: 'P06',
+    code: 'P06',
+    name: 'Sàn khay chứa bóng',
+    category: 'laser_mica',
+    material: 'Mica trong cắt laser',
+    thicknessMm: 5,
+    dimensionsMm: '220 × 180 × 5',
+    assembledCenter: [120, 170, 52.5],
+    explodeVector: [0, 0, 60],
+    colorSwatch: '#7dd3fc',
+    colorLabel: 'Trong suốt xanh dương',
+    assemblyStep: 6,
+    notes:
+      'Chứa 2 làn × 4 bóng (tối đa 8 bóng Ø40). Khoét lỗ cấp bóng Ø42 tại (120, 240) để đưa bóng vào nòng khi cụm súng hạ xuống vị trí NẠP. Không chồng lấn khay pin.',
+    p0Fixes: ['SỬA P0-02: lỗ cấp bóng Ø42', 'SỬA P0-05: tách khỏi vùng khay pin'],
+  },
+  {
+    id: 'P07',
+    code: 'P07',
+    name: 'Nắp trên',
+    category: 'laser_mica',
+    material: 'Mica trong cắt laser',
+    thicknessMm: 5,
+    dimensionsMm: '240 × 300 × 5',
+    assembledCenter: [120, 150, 147.5],
+    explodeVector: [0, 0, 140],
+    colorSwatch: '#7dd3fc',
+    colorLabel: 'Trong suốt xanh dương',
+    assemblyStep: 10,
+    notes:
+      'Khoét lỗ nòng súng Ø52 tại (120, 210) và rãnh điều chỉnh bắt mạch ThingBot (CHỜ V2 đo lỗ vít thật). Không còn lỗ cột cờ xuyên nắp.',
+    p0Fixes: ['SỬA P0-06: bỏ lỗ cờ dưới tấm cột P08', 'SỬA P0-09: lỗ vít khớp bát gá'],
+    pendingV2: true,
+  },
+  {
+    id: 'P08',
+    code: 'P08',
+    name: 'Cột cờ / giá súng (mast)',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '60 × 10 × 200',
+    assembledCenter: [120, 275, 245],
+    explodeVector: [0, 0, 220],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 8,
+    notes:
+      'Khoét rãnh dẫn hướng đứng 16×10 suốt chiều cao Z 145–345 cho cụm cờ mặt sau; mặt trước gắn cặp ray trượt Q09, chốt nòng súng Ø6 và tang tời Q05.',
+    p0Fixes: ['SỬA P0-06: rãnh đứng không chặn cột cờ'],
+  },
+  {
+    id: 'P09-L',
+    code: 'P09-T',
+    name: 'Gá động cơ TT trái',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '10 × 70 × 40',
+    assembledCenter: [15, 230, 32.5],
+    explodeVector: [-160, 0, 60],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 3,
+    notes:
+      'Áp sát mặt trong vách P02, lỗ trục Ø12 tại tâm (35, 20) và 4 lỗ vít M3 Ø3,2. Động cơ M1 không còn lấn 3 mm vào vách.',
+    p0Fixes: ['SỬA P0-04: dời mặt gá sát trong vách'],
+  },
+  {
+    id: 'P09-R',
+    code: 'P09-P',
+    name: 'Gá động cơ TT phải',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '10 × 70 × 40',
+    assembledCenter: [225, 230, 32.5],
+    explodeVector: [160, 0, 60],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 3,
+    notes:
+      'Đối xứng P09-T, áp sát mặt trong vách P03 cho động cơ M2.',
+    p0Fixes: ['SỬA P0-04: dời mặt gá sát trong vách'],
+  },
+  {
+    id: 'P10-L',
+    code: 'P10-T',
+    name: 'Gá trục con lăn trái',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '10 × 40 × 60',
+    assembledCenter: [15, 15, 55],
+    explodeVector: [-65, 0, 0],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 7,
+    notes: 'Gối đỡ đầu trái trục con lăn Ø8, khớp với trục ra của động cơ M3.',
+  },
+  {
+    id: 'P10-R',
+    code: 'P10-P',
+    name: 'Gá trục con lăn phải',
+    category: 'laser_formex',
+    material: 'Formex cắt laser',
+    thicknessMm: 10,
+    dimensionsMm: '10 × 40 × 60',
+    assembledCenter: [225, 15, 55],
+    explodeVector: [65, 0, 0],
+    colorSwatch: '#8fd1a6',
+    colorLabel: 'Xanh lá nhạt',
+    assemblyStep: 7,
+    notes: 'Gối đỡ đầu phải trục con lăn Ø8 bắt sát mặt trong vách P03.',
+  },
+
+  // === 3.2 Chi tiết in 3D PETG ===
+  {
+    id: 'Q01',
+    code: 'Q01',
+    name: 'Con lăn hút bóng',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG + bọc mút silicon 3 mm',
+    dimensionsMm: 'Ø40 ruột (Ø46 bọc mút) × 200',
+    assembledCenter: [120, 15, 55],
+    explodeVector: [0, -200, 0],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG + mút xám đen',
+    assemblyStep: 7,
+    notes:
+      'Ruột trụ PETG Ø40×200 bọc mút ma sát dày 3 mm (Ø ngoài 46 mm), trục thép Ø8 dài 220 mm gác trên 2 gá P10 và nối trực tiếp động cơ M3.',
+  },
+  {
+    id: 'Q03',
+    code: 'Q03',
+    name: 'Piston súng',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG + gioăng mút',
+    dimensionsMm: 'Ø43 × 30',
+    assembledCenter: [120, 225, 290],
+    explodeVector: [0, -236, 110],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 8,
+    notes:
+      'Đã giảm đường kính từ Ø46 xuống Ø43 (khe hở 1,5 mm mỗi bên trong lòng ống PVC Ø46) kèm gioăng mút chống kẹt piston. Cần đo lòng ống PVC thật trước khi in.',
+    p0Fixes: ['SỬA P0-01: hết kẹt piston trong nòng Ø46'],
+    pendingV2: true,
+  },
+  {
+    id: 'Q04',
+    code: 'Q04',
+    name: 'Cò nhả (sear) & chốt',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG',
+    dimensionsMm: '40 × 15 × 10',
+    assembledCenter: [120, 275, 285],
+    explodeVector: [0, -200, 0],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 8,
+    notes: 'Lẫy giữ piston khi lò xo được nạp căng, nhả dứt khoát nhờ servo cò S3.',
+  },
+  {
+    id: 'Q05',
+    code: 'Q05',
+    name: 'Tang tời nạp lò xo',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG',
+    dimensionsMm: 'Ø20 × 25',
+    assembledCenter: [120, 275, 250],
+    explodeVector: [0, 200, 0],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 8,
+    notes: 'Tang quấn dây kéo piston về sau do servo MG996R 360° (S4) dẫn động (hành trình nén 40 mm bắn rãnh hoặc 80 mm bắn xa).',
+  },
+  {
+    id: 'Q06',
+    code: 'Q06',
+    name: 'Ống giữ cờ',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG',
+    dimensionsMm: 'Ø16 × 100 (rỗng)',
+    assembledCenter: [120, 285, 295],
+    explodeVector: [0, 0, 400],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 9,
+    notes:
+      'Gắn mặt sau cột P08 qua xe trượt Q11, không xuyên qua tấm P08. Thả cờ rơi tự do 135 mm xuống lỗ đỉnh núi Ø45 sâu 45 mm khi servo S5 mở kẹp.',
+    p0Fixes: ['SỬA P0-06: gắn mặt sau cột P08'],
+  },
+  {
+    id: 'Q07',
+    code: 'Q07',
+    name: 'Gá cảm biến màu',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG',
+    dimensionsMm: '30 × 20 × 15',
+    assembledCenter: [145, 235, 70],
+    explodeVector: [100, 0, 0],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 7,
+    notes:
+      'Đặt ở HÔNG máng cấp tại X=145, mắt cảm biến nhìn hướng −X qua cửa sổ Ø10 — hoàn toàn không chắn đường bóng và không chạm servo S2.',
+    p0Fixes: ['SỬA P0-08: dời khỏi đường bóng'],
+  },
+  {
+    id: 'Q08',
+    code: 'Q08',
+    name: 'Gá đỡ nòng súng (bạc trượt)',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG',
+    dimensionsMm: '60 × 40 × 20',
+    assembledCenter: [120, 190, 280],
+    explodeVector: [0, 0, 320],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 8,
+    notes: 'Khớp quay nâng hạ góc nòng từ −5° đến +45° quanh trục X, kết nối với thanh truyền servo S1.',
+    p0Fixes: ['SỬA P0-10: mở rộng góc chúc xuống −5°'],
+  },
+  {
+    id: 'Q09',
+    code: 'Q09',
+    name: 'Ray trượt đứng cụm súng',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG + thanh trượt',
+    dimensionsMm: '2 ray 10×10×150 + xe 60×30×20',
+    assembledCenter: [120, 280, 225],
+    explodeVector: [0, 0, -200],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 8,
+    notes:
+      'Gắn mặt trước cột P08 (X=105/135, Z 150–300), cho phép cụm súng trượt êm giữa tư thế NẠP (miệng nòng ngang tầm sàn khay Z≈75) và tư thế BẮN (tâm nòng Z=295).',
+    p0Fixes: ['SỬA P0-02: hành trình nạp bóng lên nòng'],
+    pendingV2: true,
+  },
+  {
+    id: 'Q10',
+    code: 'Q10',
+    name: 'Cửa phân loại (flap)',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG',
+    dimensionsMm: '45 × 5 × 30',
+    assembledCenter: [120, 240, 60],
+    explodeVector: [0, 0, 160],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 7,
+    notes:
+      'Cửa 2 trạng thái tại lỗ cấp Ø42 do servo S2 điều khiển: chỉ MỞ khi cảm biến màu đọc đúng bóng mục tiêu, ĐÓNG để giữ bóng còn lại trong khay.',
+    p0Fixes: ['SỬA P0-11: chọn lọc đúng màu bóng trước khi bắn'],
+  },
+  {
+    id: 'Q11',
+    code: 'Q11',
+    name: 'Xe trượt tay cờ',
+    category: 'petg_3d',
+    material: 'Nhựa in 3D PETG',
+    dimensionsMm: '40 × 20 × 60 (vươn +200 mm)',
+    assembledCenter: [120, 285, 295],
+    explodeVector: [-120, 0, 200],
+    colorSwatch: '#ea6c1e',
+    colorLabel: 'Cam PETG',
+    assemblyStep: 9,
+    notes:
+      'Đẩy ống giữ cờ Q06 trượt ra sau +Y 200 mm (Y=285 → 485) khi cắm cờ đỉnh núi. Tổng chiều dài khi vươn hết cỡ = 500 mm, đạt chuẩn mở rộng R01.',
+    p0Fixes: ['SỬA P0-07: vươn đủ 200 mm tới tâm lỗ đỉnh núi'],
+  },
+
+  // === 3.3 Súng bắn bóng ===
+  {
+    id: 'BARREL',
+    code: 'SÚNG',
+    name: 'Nòng súng PVC Ø50',
+    category: 'launcher',
+    material: 'Ống nhựa PVC chuẩn Ø50',
+    dimensionsMm: 'Ø50 ngoài / Ø46 trong × 160',
+    assembledCenter: [120, 190, 295],
+    explodeVector: [0, -160, 150],
+    colorSwatch: '#f1f5f9',
+    colorLabel: 'Trắng PVC',
+    assemblyStep: 8,
+    notes:
+      'Rút ngắn từ 200 mm còn 160 mm, tâm dời về Y=190 để đuôi nòng ở 25° nằm tại Y=262,5 mm (< 300 mm). Góc bắn −5°..+45°: bắn xa 10° (1,5–2,5 m), bắn rãnh −5°..0° (0,6–0,8 m), cất 45° (đỉnh Z=351,6 mm).',
+    p0Fixes: ['SỬA P0-03: không lòi đuôi nòng quá 300 mm', 'SỬA P0-10: bắn được rãnh núi'],
+  },
+  {
+    id: 'SPRING',
+    code: 'R10',
+    name: 'Lò xo nạp lực R10',
+    category: 'launcher',
+    material: 'Thép lò xo đàn hồi',
+    dimensionsMm: 'Ø40 × 120 tự do (k ≈ 0,4 N/mm)',
+    assembledCenter: [120, 275, 283],
+    explodeVector: [0, 340, 0],
+    colorSwatch: '#94a3b8',
+    colorLabel: 'Xám kim loại',
+    assemblyStep: 8,
+    notes:
+      'Nén 80 mm → E = 1,28 J (vận tốc thực ~5–10 m/s bắn Khu Chữa Cháy); nén 40 mm → E = 0,32 J (~3–5 m/s bắn rãnh núi). Cần hiệu chuẩn k thực tế trên sân tập.',
+    pendingV2: true,
+  },
+
+  // === 3.4 Cụm cờ ===
+  {
+    id: 'FLAG_POLE',
+    code: 'CỜ-T',
+    name: 'Cột cờ',
+    category: 'flag',
+    material: 'Thanh trụ nhựa trắng',
+    dimensionsMm: 'Ø10 × 140',
+    assembledCenter: [120, 285, 380],
+    explodeVector: [0, 0, 480],
+    colorSwatch: '#f1f5f9',
+    colorLabel: 'Trắng',
+    assemblyStep: 9,
+    notes: 'Lồng trong ống giữ cờ Q06, khi thả rơi 135 mm cắm gọn vào lỗ đỉnh núi Ø45 sâu 45 mm.',
+  },
+  {
+    id: 'FLAG_CLOTH',
+    code: 'CỜ-L',
+    name: 'Lá cờ thi đấu',
+    category: 'flag',
+    material: 'Vải / nhựa mỏng đỏ',
+    dimensionsMm: '90 × 60 × 1 (tỉ lệ 2:3)',
+    assembledCenter: [120, 330, 445],
+    explodeVector: [0, 0, 480],
+    colorSwatch: '#dc2626',
+    colorLabel: 'Đỏ',
+    assemblyStep: 9,
+    notes: 'Gắn đỉnh cột cờ, tổng chiều cao khi dựng trên robot ≈ 490 mm (< giới hạn R01 850 mm).',
+  },
+
+  // === 3.5 Động cơ, bánh xe, điện tử ===
+  {
+    id: 'M1',
+    code: 'M1',
+    name: 'Động cơ TT trái (1:48)',
+    category: 'motor_drive',
+    material: 'Hộp số nhựa ABS vàng + mô-tơ 130',
+    dimensionsMm: '70 × 22 × 18 (cao bao 36,9)',
+    assembledCenter: [21, 230, 32.5],
+    explodeVector: [-160, 0, 0],
+    colorSwatch: '#eab308',
+    colorLabel: 'Vàng TT',
+    assemblyStep: 3,
+    notes:
+      'Tốc độ 200 RPM @ 6V, mô-men stall 0,8 kg·cm, trục Ø5,4 hai mặt phẳng 3,7 mm. Tâm dời về X=21 áp sát mặt trong vách P02.',
+    p0Fixes: ['SỬA P0-04: không lấn 3 mm vào vách'],
+  },
+  {
+    id: 'M2',
+    code: 'M2',
+    name: 'Động cơ TT phải (1:48)',
+    category: 'motor_drive',
+    material: 'Hộp số nhựa ABS vàng + mô-tơ 130',
+    dimensionsMm: '70 × 22 × 18 (cao bao 36,9)',
+    assembledCenter: [219, 230, 32.5],
+    explodeVector: [160, 0, 0],
+    colorSwatch: '#eab308',
+    colorLabel: 'Vàng TT',
+    assemblyStep: 3,
+    notes: 'Đối xứng M1 tại X=219 áp sát mặt trong vách P03. (M4 để dự phòng trong hộp vật tư).',
+    p0Fixes: ['SỬA P0-04: không lấn 3 mm vào vách'],
+  },
+  {
+    id: 'M3',
+    code: 'M3',
+    name: 'Động cơ TT con lăn hút',
+    category: 'motor_drive',
+    material: 'Hộp số nhựa ABS vàng + mô-tơ 130',
+    dimensionsMm: '70 × 22 × 18 (trục tại Y=15)',
+    assembledCenter: [18, 47.5, 55],
+    explodeVector: [-160, 0, 0],
+    colorSwatch: '#eab308',
+    colorLabel: 'Vàng TT',
+    assemblyStep: 7,
+    notes:
+      'Thân động cơ nằm gọn trong vùng Y 15–80 phía sau tấm trước P04, trục đầu trước tại Y=15 kéo trực tiếp con lăn Q01.',
+    p0Fixes: ['SỬA P0-03: không lòi 17,5 mm khỏi mặt trước'],
+  },
+  {
+    id: 'R01-L',
+    code: 'R01-T',
+    name: 'Bánh chủ động trái',
+    category: 'motor_drive',
+    material: 'Lốp cao su gai + vành nhựa vàng',
+    dimensionsMm: 'Ø65 × 30',
+    assembledCenter: [0, 230, 32.5],
+    explodeVector: [-200, 0, 0],
+    colorSwatch: '#1e242b',
+    colorLabel: 'Đen, vành vàng',
+    assemblyStep: 3,
+    notes:
+      'Đặt ngoài vách trái tại tâm X=0 (lòi 15 mm mỗi bên → tổng rộng 270 mm < 300 mm). Mép dưới chạm sàn Z=0, khe hở với vách/đế ≥ 2 mm.',
+    p0Fixes: ['SỬA P0-04: dời ra ngoài vách, không chạm đế'],
+  },
+  {
+    id: 'R01-R',
+    code: 'R01-P',
+    name: 'Bánh chủ động phải',
+    category: 'motor_drive',
+    material: 'Lốp cao su gai + vành nhựa vàng',
+    dimensionsMm: 'Ø65 × 30',
+    assembledCenter: [240, 230, 32.5],
+    explodeVector: [200, 0, 0],
+    colorSwatch: '#1e242b',
+    colorLabel: 'Đen, vành vàng',
+    assemblyStep: 3,
+    notes: 'Đối xứng bánh trái tại tâm X=240, chạm sàn Z=0.',
+    p0Fixes: ['SỬA P0-04: dời ra ngoài vách, không chạm đế'],
+  },
+  {
+    id: 'R02',
+    code: 'R02',
+    name: 'Bánh đa hướng trước',
+    category: 'motor_drive',
+    material: 'Càng thép + bi/bánh nylon đen',
+    dimensionsMm: 'Ø30',
+    assembledCenter: [120, 30, 15],
+    explodeVector: [0, 0, -140],
+    colorSwatch: '#1e242b',
+    colorLabel: 'Đen / Thép',
+    assemblyStep: 4,
+    notes: 'Điểm tựa thứ 3 phía trước đế P01, giúp robot đứng thăng bằng vững trên mặt sàn Z=0.',
+  },
+  {
+    id: 'S1',
+    code: 'S1',
+    name: 'Servo nâng hạ góc nòng (SG90)',
+    category: 'electronics',
+    material: 'Nhựa xanh dương + bánh răng',
+    dimensionsMm: '23 × 12 × 29',
+    assembledCenter: [135, 275, 290],
+    explodeVector: [120, 0, 200],
+    colorSwatch: '#2563eb',
+    colorLabel: 'Xanh dương',
+    assemblyStep: 8,
+    notes: 'Điều chỉnh góc bắn của nòng PVC từ −5° (rãnh núi) đến +45° (tư thế cất) qua thanh truyền.',
+  },
+  {
+    id: 'S2',
+    code: 'S2',
+    name: 'Servo cửa phân loại (SG90)',
+    category: 'electronics',
+    material: 'Nhựa xanh dương + bánh răng',
+    dimensionsMm: '23 × 12 × 29',
+    assembledCenter: [140, 240, 65],
+    explodeVector: [0, 0, 100],
+    colorSwatch: '#2563eb',
+    colorLabel: 'Xanh dương',
+    assemblyStep: 7,
+    notes: 'Đóng mở cửa flap Q10 tại lỗ cấp bóng Ø42, đã tách khỏi gá cảm biến Q07.',
+    p0Fixes: ['SỬA P0-08 & P0-11'],
+  },
+  {
+    id: 'S3',
+    code: 'S3',
+    name: 'Servo nhả cò (SG90)',
+    category: 'electronics',
+    material: 'Nhựa xanh dương + bánh răng',
+    dimensionsMm: '23 × 12 × 29',
+    assembledCenter: [105, 275, 285],
+    explodeVector: [0, -200, 60],
+    colorSwatch: '#2563eb',
+    colorLabel: 'Xanh dương',
+    assemblyStep: 8,
+    notes: 'Gạt lẫy cò Q04 để giải phóng piston Q03 và bắn bóng.',
+  },
+  {
+    id: 'S4',
+    code: 'S4',
+    name: 'Servo nạp lò xo (MG996R 360°)',
+    category: 'electronics',
+    material: 'Nhựa đen / bánh răng kim loại',
+    dimensionsMm: '40 × 20 × 43',
+    assembledCenter: [135, 275, 250],
+    explodeVector: [0, 260, 0],
+    colorSwatch: '#1d4ed8',
+    colorLabel: 'Xanh dương đậm',
+    assemblyStep: 8,
+    notes: 'Servo mô-men cao quay liên tục 360° kéo tang tời Q05 nén lò xo R10.',
+  },
+  {
+    id: 'S5',
+    code: 'S5',
+    name: 'Servo kẹp/thả cờ (SG90)',
+    category: 'electronics',
+    material: 'Nhựa xanh dương + bánh răng',
+    dimensionsMm: '23 × 12 × 29',
+    assembledCenter: [135, 285, 330],
+    explodeVector: [120, 0, 280],
+    colorSwatch: '#2563eb',
+    colorLabel: 'Xanh dương',
+    assemblyStep: 9,
+    notes: 'Mở chốt giữ trên ống Q06 để cột cờ rơi tự do xuống lỗ đỉnh núi.',
+  },
+  {
+    id: 'THINGBOT',
+    code: 'PCB',
+    name: 'Mạch điều khiển ThingBot',
+    category: 'electronics',
+    material: 'Bo mạch FR4 xanh lá (giữ chỗ kích thước)',
+    dimensionsMm: '100 × 80 × 15 [SỐ GIỮ CHỖ]',
+    assembledCenter: [120, 150, 157],
+    explodeVector: [0, 0, 170],
+    colorSwatch: '#15803d',
+    colorLabel: 'Xanh lá bo mạch',
+    assemblyStep: 11,
+    notes:
+      'Tích hợp đầy đủ cổng M1–M4, S1–S5, cổng PS2 và jack nguồn 5–9V (đã kiểm chứng trên thingedges.com). Kích thước 100×80×15 là số giữ chỗ — dùng rãnh bắt vít điều chỉnh cho tới khi đo mạch thật.',
+    pendingV2: true,
+  },
+  {
+    id: 'PS2',
+    code: 'PS2',
+    name: 'Đầu nhận tay cầm PS2',
+    category: 'electronics',
+    material: 'Nhựa ABS đen + chân cắm vàng',
+    dimensionsMm: '30 × 20 × 10',
+    assembledCenter: [120, 190, 168],
+    explodeVector: [0, 0, 220],
+    colorSwatch: '#1e242b',
+    colorLabel: 'Đen',
+    assemblyStep: 11,
+    notes: 'Cắm trực tiếp lên cổng nhận PS2 của mạch ThingBot phía trên nắp P07.',
+  },
+  {
+    id: 'BATTERY',
+    code: 'PIN',
+    name: 'Khay pin 2×18650',
+    category: 'electronics',
+    material: 'Nhựa xanh lá đậm + 2 cell 18650',
+    dimensionsMm: '75 × 40 × 20',
+    assembledCenter: [120, 275, 55],
+    explodeVector: [0, 0, 100],
+    colorSwatch: '#166534',
+    colorLabel: 'Xanh lá đậm',
+    assemblyStep: 11,
+    notes:
+      'Đặt trên đế P01 tại vùng Y 255–295 phía sau sàn khay P06, cung cấp nguồn 7,4V–8,4V ổn định cho ThingBot mà không xuyên sàn khay bóng.',
+    p0Fixes: ['SỬA P0-05: dời ra sau khay bóng'],
+  },
+  {
+    id: 'SWITCH',
+    code: 'SW',
+    name: 'Công tắc nguồn tổng',
+    category: 'electronics',
+    material: 'Nhựa đỏ + tiếp điểm đồng',
+    dimensionsMm: 'Ø12 × 15',
+    assembledCenter: [120, 295, 85],
+    explodeVector: [0, 160, 0],
+    colorSwatch: '#dc2626',
+    colorLabel: 'Đỏ',
+    assemblyStep: 11,
+    notes: 'Gắn trên tấm sau P05, thuận tiện bật/tắt nguồn nhanh theo quy định an toàn sân thi đấu.',
+  },
+  {
+    id: 'COLOR_SENSOR',
+    code: 'CS',
+    name: 'Cảm biến màu sắc',
+    category: 'electronics',
+    material: 'Module quang học PCB đen + 4 LED',
+    dimensionsMm: '20 × 15 × 10',
+    assembledCenter: [140, 235, 70],
+    explodeVector: [0, 0, 100],
+    colorSwatch: '#1e242b',
+    colorLabel: 'Đen',
+    assemblyStep: 7,
+    notes: 'Lắp trên gá Q07 hướng mắt đọc về −X qua cửa sổ Ø10 để nhận diện bóng cam/xanh trước khi mở cửa Q10.',
+    p0Fixes: ['SỬA P0-08: gắn hông máng cấp'],
+  },
+
+  // === 3.6 Bóng bàn trong khay (8 quả) ===
+  {
+    id: 'BALLS',
+    code: 'BÓNG',
+    name: '8 bóng bàn thi đấu (4 cam + 4 xanh)',
+    category: 'balls',
+    material: 'Nhựa ABS bóng bàn chuẩn 40+',
+    dimensionsMm: '8 × Ø40 mm (2,7 g/quả)',
+    assembledCenter: [120, 170, 75],
+    explodeVector: [0, 0, 80],
+    colorSwatch: '#fb923c',
+    colorLabel: '4 cam + 4 xanh',
+    assemblyStep: 12,
+    notes:
+      'Xếp 2 làn (X=80 & X=160; Y=110, 150, 190, 230; tâm Z=75) trên sàn khay mica P06. Khi phân rã nâng đồng bộ +80 mm lên khỏi khay.',
+  },
+];
+
+export const PARTS_BY_ID: Record<string, RobotPartSpec> = Object.fromEntries(
+  ROBOT_PARTS.map((p) => [p.id, p])
+);
+
+export const ASSEMBLY_STEPS: AssemblyStepSpec[] = [
+  {
+    step: 1,
+    title: 'Đặt đế gầm P01 lên bàn (rãnh bánh hướng lên)',
+    partIds: ['P01'],
+    tool: 'Không cần',
+    check: 'Rãnh bánh đúng vị trí Y 195–265 mm.',
+  },
+  {
+    step: 2,
+    title: 'Dựng vách hông P02 & P03, bắt 6 bát gá Q02 dưới',
+    partIds: ['P02', 'P03'],
+    tool: 'Tua vít, vít M3',
+    check: 'Vách đứng vuông góc với đế, không lung lay.',
+  },
+  {
+    step: 3,
+    title: 'Gắn động cơ M1/M2 qua gá P09; lắp 2 bánh chủ động Ø65',
+    partIds: ['P09-L', 'P09-R', 'M1', 'M2', 'R01-L', 'R01-R'],
+    tool: 'Tua vít',
+    check: 'Quay thử bánh: không chạm đế/vách (khe hở ≥ 2 mm).',
+  },
+  {
+    step: 4,
+    title: 'Lắp bánh đa hướng R02 phía trước đế P01',
+    partIds: ['R02'],
+    tool: 'Tua vít',
+    check: 'Robot đứng 3 điểm vững trên mặt sàn, không nghiêng.',
+  },
+  {
+    step: 5,
+    title: 'Gắn tấm trước P04 và tấm sau P05',
+    partIds: ['P04', 'P05'],
+    tool: 'Tua vít',
+    check: 'Cửa hút bóng 200×50 mm thông suốt.',
+  },
+  {
+    step: 6,
+    title: 'Đặt sàn khay chứa bóng mica P06',
+    partIds: ['P06'],
+    tool: 'Tua vít',
+    check: 'Lỗ cấp bóng Ø42 nằm phía sau tại Y=240 mm, thẳng máng cấp.',
+  },
+  {
+    step: 7,
+    title: 'Lắp con lăn Q01, gá P10, M3; gắn cảm biến Q07 + cửa Q10 + S2',
+    partIds: ['P10-L', 'P10-R', 'Q01', 'M3', 'Q07', 'COLOR_SENSOR', 'Q10', 'S2'],
+    tool: 'Tua vít',
+    check: 'Con lăn quay êm; cửa flap đóng/mở trơn tru.',
+  },
+  {
+    step: 8,
+    title: 'Dựng cột P08; lắp ray Q09, cụm súng (nòng, Q03, R10, Q04, Q05) & S1/S3/S4',
+    partIds: ['P08', 'Q09', 'Q08', 'BARREL', 'Q03', 'SPRING', 'Q04', 'Q05', 'S1', 'S3', 'S4'],
+    tool: 'Tua vít',
+    check: 'Nòng xoay −5°..+45° trơn; piston Ø43 trượt không kẹt.',
+  },
+  {
+    step: 9,
+    title: 'Lắp cụm cắm cờ (ống Q06, xe trượt Q11, S5) và lá cờ 90×60',
+    partIds: ['Q11', 'Q06', 'S5', 'FLAG_POLE', 'FLAG_CLOTH'],
+    tool: 'Tua vít',
+    check: 'Xe trượt vươn +200 mm trơn; cột cờ rơi tự do không vướng.',
+  },
+  {
+    step: 10,
+    title: 'Đậy nắp trên mica P07, bắt 6 bát gá góc Q02 trên',
+    partIds: ['P07'],
+    tool: 'Tua vít',
+    check: 'Nắp không cấn nòng súng Ø50 hoặc cột P08.',
+  },
+  {
+    step: 11,
+    title: 'Gắn mạch ThingBot, đầu nhận PS2, khay pin 2×18650, công tắc & đi dây',
+    partIds: ['THINGBOT', 'PS2', 'BATTERY', 'SWITCH'],
+    tool: 'Tua vít',
+    check: 'Mọi dây nối trực tiếp vào cổng ThingBot (đúng luật RE03).',
+  },
+  {
+    step: 12,
+    title: 'Nạp 8 bóng bàn vào khay & nghiệm thu kích thước R01',
+    partIds: ['BALLS'],
+    tool: 'Thước đo',
+    check: 'Tổng gọn 270×300×352 mm (≤ 300×300×850); chạy thử từng cơ cấu.',
+  },
+];
