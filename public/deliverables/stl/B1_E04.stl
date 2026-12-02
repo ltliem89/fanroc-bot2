@@ -1,0 +1,254 @@
+solid exported
+	facet normal 1 0 0
+		outer loop
+			vertex 102 10 320
+			vertex 102 -10 320
+			vertex 102 10 280
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 102 -10 320
+			vertex 102 -10 280
+			vertex 102 10 280
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 62 10 280
+			vertex 62 -10 280
+			vertex 62 10 320
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 62 -10 280
+			vertex 62 -10 320
+			vertex 62 10 320
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 62 10 280
+			vertex 62 10 320
+			vertex 102 10 280
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 62 10 320
+			vertex 102 10 320
+			vertex 102 10 280
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 62 -10 320
+			vertex 62 -10 280
+			vertex 102 -10 320
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 62 -10 280
+			vertex 102 -10 280
+			vertex 102 -10 320
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 62 10 320
+			vertex 62 -10 320
+			vertex 102 10 320
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 62 -10 320
+			vertex 102 -10 320
+			vertex 102 10 320
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 102 10 280
+			vertex 102 -10 280
+			vertex 62 10 280
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 102 -10 280
+			vertex 62 -10 280
+			vertex 62 10 280
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 97 15 300
+			vertex 97 -15 300
+			vertex 97 15 290
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 97 -15 300
+			vertex 97 -15 290
+			vertex 97 15 290
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 67 15 290
+			vertex 67 -15 290
+			vertex 67 15 300
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 67 -15 290
+			vertex 67 -15 300
+			vertex 67 15 300
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 67 15 290
+			vertex 67 15 300
+			vertex 97 15 290
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 67 15 300
+			vertex 97 15 300
+			vertex 97 15 290
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 67 -15 300
+			vertex 67 -15 290
+			vertex 97 -15 300
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 67 -15 290
+			vertex 97 -15 290
+			vertex 97 -15 300
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 67 15 300
+			vertex 67 -15 300
+			vertex 97 15 300
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 67 -15 300
+			vertex 97 -15 300
+			vertex 97 15 300
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 97 15 290
+			vertex 97 -15 290
+			vertex 67 15 290
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 97 -15 290
+			vertex 67 -15 290
+			vertex 67 15 290
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 122 40 290
+			vertex 122 -40 290
+			vertex 122 40 280
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 122 -40 290
+			vertex 122 -40 280
+			vertex 122 40 280
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 42 40 280
+			vertex 42 -40 280
+			vertex 42 40 290
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 42 -40 280
+			vertex 42 -40 290
+			vertex 42 40 290
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 42 40 280
+			vertex 42 40 290
+			vertex 122 40 280
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 42 40 290
+			vertex 122 40 290
+			vertex 122 40 280
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 42 -40 290
+			vertex 42 -40 280
+			vertex 122 -40 290
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 42 -40 280
+			vertex 122 -40 280
+			vertex 122 -40 290
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 42 40 290
+			vertex 42 -40 290
+			vertex 122 40 290
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 42 -40 290
+			vertex 122 -40 290
+			vertex 122 40 290
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 122 40 280
+			vertex 122 -40 280
+			vertex 42 40 280
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 122 -40 280
+			vertex 42 -40 280
+			vertex 42 40 280
+		endloop
+	endfacet
+endsolid exported

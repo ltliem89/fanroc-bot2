@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="124mm" viewBox="0 0 100 124">
+  <rect x="0" y="0" width="100" height="124" fill="#ffffff" />
+  <!-- Outer cut line (Laser Red) -->
+  <rect x="28" y="28" width="44" height="40" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+  <!-- Origin datum (0,0) -->
+  <circle cx="28" cy="68" r="2.2" fill="#1d4ed8" />
+  <text x="26" y="74" font-family="monospace" font-size="4.2" font-weight="bold" fill="#1d4ed8">O(0,0)</text>
+  <!-- Overall dimensions -->
+  <text x="50" y="22" text-anchor="middle" font-family="monospace" font-size="5" font-weight="bold" fill="#0f172a">D02 · Tấm chặn cửa đọc S5 (lật trên cao) · 44×40×10 mm (Formex 10 mm) · SL: 1</text>
+  <text x="50" y="80" text-anchor="middle" font-family="monospace" font-size="3.8" fill="#334155">Dung sai cat laser: ±0,5 mm | Gốc tọa độ tại góc dưới-trái tấm chặn.</text>
+  <text x="50" y="87" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Lap rap: Treo tấm chặn trên trục ngang Y tại Z=328 (2 trụ đứng D02 bắt vào thành khay); servo S5 trên mép tường +Y nối trục qua khớp nối; gá TCS3200 (PETG) dời lên Z=334.</text>
+  
+  
+  
+  
+    <g>
+      <circle cx="50.00" cy="60.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="46.50" y1="60.00" x2="53.50" y2="60.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="50.00" y1="56.50" x2="50.00" y2="63.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="53.00" y="58.50" font-family="monospace" font-size="3.2" fill="#334155">H1 (22,8) Ø3</text>
+    </g>
+</svg>

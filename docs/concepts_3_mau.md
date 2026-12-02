@@ -8,13 +8,13 @@
 
 **Luật V4 (đã kiểm chứng bằng grep trong `fanroc_text.txt`):** sân 2400×2400 mm, 4 đội hợp tác, điểm trận chung; 10 s setup + 180 s thi đấu. Bóng cam vào Khu Chữa Cháy 5đ/bóng; bóng xanh lên rãnh núi R1/R2/R3 = 5/10/15đ; cờ 20đ (40đ nếu cả 3 rãnh của núi đó đều có ≥1 bóng xanh, KHÔNG cộng dồn 20+40); bóng sai vị trí −3đ; hệ số leo = 1,0 + tổng tăng, tối đa ×1,8; điểm trận = ⌈điểm nhiệm vụ × hệ số⌉, chia chung 4 đội; điểm đội = điểm trận − phạt riêng. Chỉ cờ được nạp sẵn lúc bắt đầu; robot KHÔNG được mang bóng lúc bắt đầu. Cờ rơi được robot bất kỳ nhặt và cắm lại. Leo: bắt đầu từ Khu Đất, đi sang Khu Nước; tối đa 2 robot/thanh; treo hoàn toàn trong Khu Đất +0,10; cao ≤850 mm khi leo. **R01:** 300×300×850 mm lúc bắt đầu, mở rộng tối đa 500 mm MỘT chiều trong trận, chiều còn lại ≤300, cao ≤850. Tối đa **4 động cơ TT + 5 servo**; 1 mạch ThingBot, 1 tay PS2, đúng 2 cell 18650; ThingBot bắt buộc ở chung kết quốc gia; cấm camera/AI/Bluetooth/Wi-Fi/điện thoại. Vật liệu nhựa/gỗ/mica/kim loại/in 3D/cắt laser OK; cấm LEGO/VEX/REV. Khu Chữa Cháy = 2 ô 600×600 mm trên sàn, KHÔNG tường. Sức chứa rãnh: R1 ~20–25, R2 ~10–15, R3 ~6–10 bóng. Núi ~400×400 mm, đỉnh Z≈160 mm, lỗ cắm cờ Ø45. Thanh thang 1300 mm ở cao 650 mm.
 
-**Mốc điểm TRUNG THỰC (vòng 3 đã chứng minh — KHÔNG dùng 340/544, chúng đã bị bác):** robot ~95–110đ tự làm + đồng đội ~110–120đ = ~215–230đ nhiệm vụ; ×1,10 nếu có 1 robot leo → ~242đ; không leo → ~215–230đ. Mọi điểm trận trong tài liệu này đều phụ thuộc giả định đồng đội mỗi lượt ~55–60đ — nếu đồng đội yếu hơn, điểm trận giảm tương ứng.
+**Mốc điểm TRUNG THỰC (vòng 3 đã chứng minh — KHÔNG dùng 340/544, chúng đã bị bác; mẫu A cập nhật sau Lệnh 03):** robot mẫu A **140đ** trần (điểm thật 0đ tới khi sửa xong 4 P0 — xem kiểm chứng Lệnh 03), mẫu B 100đ, mẫu C 95đ; + đồng đội ~110–120đ = ~215–260đ nhiệm vụ; ×1,10 nếu có 1 robot leo → ~242đ; không leo → ~215–260đ. Mọi điểm trận trong tài liệu này đều phụ thuộc giả định đồng đội mỗi lượt ~55–60đ — nếu đồng đội yếu hơn, điểm trận giảm tương ứng.
 
 **Giả định chặn chung (chưa đo thật):** V-29 — vị trí lỗ cờ cách chân núi ~200 mm (±20 mm). Nếu lỗ ở >237 mm thì tay cắm cờ của cả 3 mẫu đều phải tính lại. Bóng thi đấu Ø40 mm (cả 3 mẫu đều thiết kế theo cỡ này).
 
 **Bài học v1–v3 mà cả 3 mẫu đều tuân theo:** đường cấp bóng liên tục, không kẹt; TCS3200 chỉ đọc khi bóng DỪNG (chưa chứng minh đọc được bóng lăn); SG90 (~29 N) không gánh tải nặng; tính mô-men theo tải làm việc, không theo stall; kiểm tra R01 ở MỌI tư thế; chốt khóa leo pawl đã fail 2 lần — chỉ dùng tời vít vô tận tự khóa; một nguồn sự thật duy nhất cho số liệu; BOM cho theo khoảng, ghi rõ món chưa có giá.
 
-**Kiểm tra độc lập:** cả 3 bản thảo đã qua kiểm tra độc lập (`concepts_work/kiem_tra_3_mau.md`, điều phối viên tự kiểm tra vì giao chuyên viên ngoài thất bại). 2 lỗi số học đã sửa trong tài liệu này (xem §8): mẫu A điểm robot 105→**110đ**; mẫu C điểm trận 220→**215đ** (bỏ +5đ cộng trùng). Mọi số điểm dưới đây là số ĐÃ SỬA.
+**Kiểm tra độc lập:** cả 3 bản thảo đã qua kiểm tra độc lập (`concepts_work/kiem_tra_3_mau.md`, điều phối viên tự kiểm tra vì giao chuyên viên ngoài thất bại). 2 lỗi số học đã sửa trong tài liệu này (xem §8): mẫu A điểm robot 105→**110đ**; mẫu C điểm trận 220→**215đ** (bỏ +5đ cộng trùng). Mọi số điểm dưới đây là số ĐÃ SỬA. Cập nhật Lệnh 03 (02/12/2026): mẫu A **110đ → 140đ trần** (timeline không R1, 4 xanh R2 + 4 xanh R3), điểm thật **0đ/140đ** tới khi sửa xong 4 P0 (kiểm chứng Lệnh 03).
 
 **"Hệ thống truyền" trong tài liệu này:** băng tải dây đai / con lăn / vít tải — 3 biến thể, mỗi mẫu dùng 1 biến thể làm đường truyền chính (A: băng nghiêng; B: vít tải đứng; C: băng ngang racetrack).
 
@@ -26,18 +26,18 @@
 
 ### A.1. Nguyên lý hoạt động
 
-Robot hút bóng từ sàn bằng con lăn phía trước, băng tải nghiêng đưa bóng lên khay cao, bóng dừng ngắn tại cửa đọc để TCS3200 đọc màu rồi phân luồng: bóng xanh được tay 2 bậc tự do gắp đặt vào rãnh núi, bóng cam được tay thả vào Khu Chữa Cháy. Cờ do chính tay này cắm. Toàn bộ dùng 4 TT + 5 servo, không súng lò xo, không cơ cấu leo.
+Robot hút bóng từ sàn bằng con lăn phía trước, băng tải nghiêng đưa bóng lên khay cao, bóng tự lăn theo dốc trọng lực 8° tới cửa đọc, dừng ngắn để TCS3200 đọc màu; tay 2 bậc tự do gắp theo màu đã đọc (xanh → rãnh núi, cam → Khu Chữa Cháy). Cờ do chính tay này cắm. Toàn bộ dùng 4 TT + 5 servo, không súng lò xo, không cơ cấu leo.
 
 ### A.2. Chuỗi cơ cấu
 
 | # | Khâu | Làm gì | Bằng gì | Chuyển động |
 |---|---|---|---|---|
 | 1 | Hút bóng | Gom bóng sàn vào miệng băng | Con lăn cao su Ø~60 mm, phía trước, thấp (tâm Z~45 mm), quay cuốn bóng vào | Quay liên tục, M3 |
-| 2 | Truyền lên | Đưa bóng từ sàn Z~40 mm lên khay Z~280 mm | Băng tải nghiêng, góc 35–40°, gờ ngang chống trượt, 2 bên thành dẫn hướng | Chạy liên tục, M4 |
-| 3 | Chờ + đọc màu | Bóng dừng hẳn, đọc màu, rồi phân luồng | Cửa đọc (S5) chặn bóng tại đầu băng; TCS3200 đặt trên cửa đọc | S5 đóng → bóng dừng ~0,5 s → đọc → S5 mở |
-| 4 | Phân luồng | Cam đi lối A, xanh đi lối B | Cửa phân luồng (S4) dạng tấm gạt 2 vị trí sau cửa đọc | S4 xoay ~45° theo kết quả đọc |
+| 2 | Truyền lên | Đưa bóng từ sàn Z~40 mm lên khay Z~280 mm | Băng tải nghiêng **45°, dài 335,2 mm**, gờ ngang chống trượt, 2 bên thành dẫn hướng | Chạy liên tục, M4 |
+| 3 | Chờ + đọc màu | Bóng tự lăn theo dốc trọng lực 8° tới cửa đọc, dừng hẳn, đọc màu | Khay chỉ giữ **1 bóng**; dốc Formex 8° (X −110..−75); cửa đọc D02 kiểu nắp treo (S5) tại X=−98; TCS3200 trên cửa đọc (Z=334) | S5 đóng → bóng dừng ~0,5 s → đọc → S5 mở → bóng lăn tới vị trí gắp (−75) |
+| 4 | Phân luồng | Xanh → rãnh núi, cam → Khu Chữa Cháy | Tay gắp phân luồng theo màu đã đọc (S4 ĐẬU — tấm gạt D03 đậu trong rãnh vách −Y; không còn lối vòng) | S4 không xoay nữa; bóng đi thẳng qua khay |
 | 5 | Gắp | Tay gắp 1 bóng từ khay chờ | Tay 2 bậc: vai MG996R (S1), khuỷu MG996R (S2), kẹp 2 ngón SG90 (S3) | Vai/khuỷu xoay, kẹp đóng/mở |
-| 6 | Vào khu | Xanh → rãnh núi; cam → Khu Chữa Cháy | Tay mang bóng tới vị trí, mở kẹp thả | Tay vươn theo quỹ đạo §A.3 |
+| 6 | Vào khu | Xanh → rãnh núi; cam → Khu Chữa Cháy | Tay mang bóng tới vị trí, mở kẹp thả | Tay mang qua vòng cung cao d=299,99 mm (quỹ đạo §A.3) |
 | 7 | Cắm cờ | Tay gắp cờ (đã nạp sẵn) cắm vào lỗ Ø45 trên núi | Cùng tay 2 bậc, kẹp giữ thân cờ | Vươn + hạ thẳng đứng vào lỗ |
 
 **Vì sao băng nghiêng + cửa đọc dừng khắc phục lỗi v2:** v2 đọc màu trên bóng đang lăn — TCS3200 chưa chứng minh đọc được bóng lăn. Mẫu A tách 2 việc: băng chỉ truyền, cửa đọc chỉ đọc khi bóng đã dừng hẳn (~0,5 s). **Vì sao bỏ súng:** tay 2 bậc đã làm được cả 2 loại bóng; súng thêm khối lượng, thêm điểm fail, đường cấp súng đã kẹt ở cả v1–v3. **Vì sao cờ không cần ray riêng:** tay vươn tới lỗ cờ được; ray riêng thêm 1 cơ cấu, 1 servo, 1 điểm kẹt.
@@ -47,23 +47,25 @@ Robot hút bóng từ sàn bằng con lăn phía trước, băng tải nghiêng 
 | Thông số | Giá trị bao |
 |---|---|
 | Khung gầm | 280 × 280 mm, cao sàn Z~40 mm |
-| Chiều cao thu gọn | ≤ 480 mm (khay Z~280 + tay gập Z~450) |
-| Băng tải nghiêng | Dài ~420 mm, rộng ~120 mm, góc 35–40°; chân Z~40 → đỉnh Z~280 (nâng 240 mm) |
-| Khay chờ + cửa đọc | Z~280 mm, dài ~150 mm, chứa 2–3 bóng |
+| Chiều cao thu gọn | ≤ 495 mm (đầu cờ Z 495; tay gập Z~420) |
+| Băng tải nghiêng | Dài **335,2 mm**, rộng ~120 mm, góc **45°**; chân Z~40 → đỉnh Z~280 (nâng 237 mm); footprint 237×120 mm, vuông nhỏ nhất 252,5 mm < 300 mm — **vừa hộp cất** (Lệnh 03 Q1; số cũ 420 mm @ 35–40° đã bị loại vì footprint tối thiểu 328,1 mm > 300 mm) |
+| Khay chờ + cửa đọc | Z~280 mm, dài ~150 mm, **chỉ chứa 1 bóng** (trạm đọc + gắp đơn; bóng tiếp theo chờ ở đỉnh băng, băng dừng); dốc trọng lực 8° (X −110..−75); cửa đọc nắp treo tại X=−98; vị trí gắp X=−75 |
 | Tay 2 bậc (gập) | Vai Z~300 mm; vai–khuỷu 160 mm; khuỷu–kẹp 140 mm; tổng tầm với ~300 mm |
-| Cờ (nạp sẵn) | Dài ~300 mm, đặt dọc theo thân, đầu cờ Z~450 mm |
+| Cờ (nạp sẵn) | Dài ~300 mm, đặt dọc theo thân, đầu cờ Z 495 mm |
 
-Góc làm việc: vai (S1) 0–120° (cắm cờ ~100–110°, đặt R3 ~70–90°); khuỷu (S2) 0–135°; kẹp (S3) mở ~35 mm / đóng ôm bóng Ø~40 mm; cửa phân luồng (S4) xoay ~45°; cửa đọc (S5) đóng/mở 90°.
+Góc làm việc: vai (S1) servo 0–180° (S1 = a1 + 60°, Lệnh 04 N-P0-01 — quy ước cũ '0–120°' là SAI, đã bỏ; cắm cờ 64,3°, đặt R3 42,8°, gắp khay 179,2°, vùng lửa 10,2°); khuỷu (S2) 0–135° (= góc gập khuỷu); kẹp (S3) mở 44 mm / đóng ôm bóng Ø~40 mm (đo thật Lệnh 03); cửa phân luồng S4 ĐẬU (không xoay — phân luồng bằng tay gắp); cửa đọc (S5) đóng/mở 90° (cửa treo trên, Lệnh 04 N-P0-04).
+
+**Đường mang (Lệnh 04 N-P0-05 + N-P1-08):** tay mang bóng/cờ qua **vòng cung cao d = 299,99 mm** (tay gần duỗi hết, khuỷu ≈0,9°): cất/gắp nhánh xuống → đỉnh cung (−64,3; 561,9), θ=119,2° → quét cung nhánh xuống → lật nhánh tại điểm lật (chênh a1 ~0,9°) → hạ vào đích nhánh lên; đường về ngược lại. Vùng lửa lật sớm ở θ=−52,0° (đích θ=−63,8° cho S1 âm ở cả 2 nhánh) rồi hạ chéo vào đích. Kẹp cũ −59,0° cho S1min đường về chỉ 0,017° (dây cung cắt vào trong cung — N-P1-08, kiểm chứng lần 2); kẹp −52,0° cho S1min **7,02°** danh nghĩa / 4,88° khi dài tay +0,5 mm. Đường thẳng cũ qua điểm thẳng ĐÃ BỎ (đi sát trục vai, khuỷu tới 166°, S1 qua ±180°: 96 vi phạm/trận). Quét trận 180 s + quét mịn đường mỗi 0,05 mm sau sửa: **0 vi phạm** (S1 [7,0°; 179,2°], khuỷu tối đa 118,0°); sim vật lý 13/13 PASS.
 
 **Kiểm tra R01 ở 3 tư thế:**
 
 | Tư thế | Chiều trước | Giới hạn | Biên | Kết luận |
 |---|---|---|---|---|
-| Thu gọn (bắt đầu) | 280 mm (gầm) / **300 mm (tay gập + cờ dọc)** | 300 mm | **0 mm** | ĐẠT, sát giới hạn — studio giữ tay gập + cờ ≤295 mm (biên ≥5 mm) |
-| Tay vươn cắm cờ | ~430 mm | 500 mm | ~70 mm | ĐẠT |
-| Tay vươn đặt bóng R3 | ~470 mm | 500 mm | ~30 mm | ĐẠT, biên mỏng — không vươn thêm, không thêm phụ kiện đầu tay |
+| Thu gọn (bắt đầu) | **281 mm** (đo bằng code sau Lệnh 04; số cũ trên mô hình băng 35° là 485,6 mm — đã bị loại) | 300 mm | **14 mm** | Mục tiêu Lệnh 03 — giữ tay gập + cờ dọc sát thân, cờ không vươn trước khung |
+| Tay vươn cắm cờ | Đo bằng code sau Lệnh 04: 490,5 mm (danh nghĩa, lỗ 204,5 mm); 500,0 mm (lỗ xa nhất 214 mm — đúng giới hạn) | 500 mm | 9,5 mm (danh nghĩa); 0 mm (lỗ xa nhất) | ĐẠT — đế chữ D + cột cờ +8 mm trước tâm kẹp + puli đỉnh trượt 4,2 mm (mép sau −141). Phân xử R07 (Lệnh 04): R07 KHÔNG cộng 25 mm vào R01 (số cũ 535,5 mm là SAI) |
+| Tay vươn đặt bóng R3 | Đo bằng code sau Lệnh 04: **481 mm** (puli trượt 3 mm) | 500 mm | **19 mm** | Không đặt R1 nữa (Lệnh 03 Q2) — không vươn thêm, không thêm phụ kiện đầu tay |
 
-Chiều cao mọi tư thế ≤ ~650 mm (biên ~200 mm dưới giới hạn 850 mm). Không có nòng dài nên không lặp lỗi v3 (cờ + nòng 85° = 503,0 mm FAIL).
+Chiều cao mọi tư thế ≤ 495 mm (đầu cờ lúc cất; biên 355 mm dưới giới hạn 850 mm). Không có nòng dài nên không lặp lỗi v3 (cờ + nòng 85° = 503,0 mm FAIL).
 
 ### A.4. Ngân sách cổng (4 TT + 5 servo — dùng hết, không thừa)
 
@@ -75,7 +77,7 @@ Chiều cao mọi tư thế ≤ ~650 mm (biên ~200 mm dưới giới hạn 850 
 | S1 | MG996R — vai | Nâng/hạ tay |
 | S2 | MG996R — khuỷu | Duỗi/gập tay |
 | S3 | SG90 — kẹp | Đóng/mở kẹp (chỉ kẹp, không chịu tải nâng) |
-| S4 | Servo — cửa phân luồng | Gạt cam/xanh sau khi đọc |
+| S4 | Servo — cửa phân luồng (ĐẬU) | Tấm gạt D03 đậu trong rãnh vách −Y; phân luồng bằng tay gắp theo màu đọc |
 | S5 | Servo — cửa đọc | Chặn/mở bóng tại vị trí đọc |
 
 Không còn cổng trống: leo, súng hay cảm biến phụ đều không có cổng trong mẫu này.
@@ -87,13 +89,15 @@ Timeline: setup 10 s + cắm cờ ~20 s + 4 lượt × ~30 s (3 bóng/lượt) +
 | Nguồn điểm | Số lượng | Điểm |
 |---|---|---|
 | Cờ | 1 | 20 |
-| Bóng xanh R1 (5đ) | 4 | 20 |
-| Bóng xanh R2 (10đ) | 2 | 20 |
-| Bóng xanh R3 (15đ) | 2 | 30 |
-| Bóng cam vào Khu Chữa Cháy (5đ) | 4 | 20 |
-| **Tổng robot** | **12 bóng + cờ** | **110** |
+| Bóng xanh R1 (5đ) | **0** | **0** | **Không đặt R1 nữa** — tay cần 316,8 mm > 300 mm (Lệnh 03 Q2) |
+| Bóng xanh R2 (10đ) | 4 | 40 | Lệnh 03 Q2 — tay tới R2 biên 17,3 mm; luật V4 không giới hạn bóng tính điểm/rãnh (R2 chứa 10–15) |
+| Bóng xanh R3 (15đ) | 4 | 60 | Lệnh 03 Q2 — tay tới R3 biên 10,2 mm; R3 chứa 6–10 |
+| Bóng cam vào Khu Chữa Cháy (5đ) | 4 | 20 | |
+| **Tổng robot** | **12 bóng + cờ** | **140** |
 
-Điểm trận: robot 110đ + 2 đồng đội mỗi lượt ~55–60đ (≈110–120đ) = **~220–230đ** (×1,00). Cờ chỉ tính 20đ chắc chắn; 40đ là thưởng thêm nếu đủ 3 rãnh (mẫu A đặt xanh vào cả R1/R2/R3 nên có cơ hội). *(Số đã sửa sau kiểm tra độc lập: bản thảo ghi 105đ do bảng điểm thiếu 1 bóng R1 so với timeline — lấy timeline 12 bóng làm chuẩn.)*
+Tổng robot sau Lệnh 03: **140đ** (cờ 20 + R2 40 + R3 60 + cam 20), tính từ `SCORING_TABLE` trong code + luật V4; kiểm chứng độc lập Lệnh 03 xác nhận số học đúng và luật cho phép 4+4 xanh. Điểm thật hiện tại **140đ/140đ** (kiểm chứng độc lập Lệnh 04 lần 2 xác nhận N-P0-05 đã sửa — đường mang chạy được đi + về, 0 vi phạm — và đội đã sửa kẹp lật −59°→−52° (N-P1-08) cho biên S1 7,0°; quét mịn + sim vật lý 13/13 sau sửa khớp). Bot vẫn **CHƯA ĐẠT tổng thể** — còn P1/P2 (N-P1-02..08, N-P2-01..10) + gate đo thật V-29/V-3/V-9/V-1/M-m (xem `research_notes/.../vong2-bot1/kiem-chung-lenh04.md` và `kiem-chung-lenh04-lan2.md`).
+
+Điểm trận: robot 140đ + 2 đồng đội mỗi lượt ~55–60đ (≈110–120đ) = **~250–260đ** (×1,00). Cờ chỉ tính 20đ chắc chắn; +20đ thưởng thêm nếu đủ 3 rãnh của núi đó — mẫu A không đặt R1 nên chỉ có nếu robot đồng đội điền ≥1 bóng xanh vào R1 của đúng núi đó (kiểm chứng Lệnh 03 §2.3). *(Số đã sửa sau kiểm tra độc lập: bản thảo ghi 105đ do bảng điểm thiếu 1 bóng R1 so với timeline — lấy timeline 12 bóng làm chuẩn.)*
 
 ### A.6. Tính khả thi + rủi ro lớn nhất
 
@@ -101,27 +105,28 @@ Khả thi: toàn bộ cơ cấu là công nghệ đã biết — con lăn hút, 
 
 | # | Rủi ro | Mức độ | Giảm thiểu |
 |---|---|---|---|
-| R-A1 | Bóng lăn ngược / kẹt ở chân băng nghiêng | Cao | Gờ băng ≥15 mm, thành dẫn kín, tấm chặn cong ở chân băng (khe ≤5 mm), không dừng băng khi có bóng trên băng |
+| R-A1 | Bóng lăn ngược / kẹt ở chân băng nghiêng | Cao | Gờ băng ≥15 mm, thành dẫn kín, tấm chặn cong ở chân băng (khe ≤5 mm), không dừng băng khi có bóng dưới s=30 (sim Lệnh 04: bóng ở chân băng rơi ở 7/12 pha lên băng; bóng ở s≥30 an toàn — gờ chặn lăn ngược tối đa 30 mm). **Lệnh 04: gia tốc lăn ngược 4,16 m/s² (bóng rỗng lăn không trượt; số cũ 6,31 đã bỏ; chưa hiệu chuẩn — chờ K-A2).** |
 | R-A2 | TCS3200 đọc sai khi bóng chưa dừng hẳn | Cao | Cửa đọc S5 chặn bóng dừng ~0,5 s mới đọc |
 | R-A3 | Tay 2 bậc thiếu mô-men ở tư thế vươn xa | Cao | Vai/khuỷu dùng MG996R (SG90 chỉ kẹp); kiểm chứng mô-men ở tư thế vươn R3 trước khi vẽ |
 | R-A4 | Kẹp SG90 tuột bóng khi tay di chuyển nhanh | Trung bình | Kẹp 2 ngón ôm bóng, di chuyển tay chậm khi mang bóng |
 | R-A5 | Bóng sai vị trí −3đ/bóng | Trung bình | Chỉ phân luồng sau khi đọc xong; nếu đọc không chắc chắn, mặc định thả cam vào Khu Chữa Cháy |
-| R-A6 | Tay vươn quá R01 ở tư thế đặt bóng R3 | Trung bình | Đã tính ở tư thế vươn xa nhất (~470 mm, biên ~30 mm); studio không kéo dài tay thêm |
+| R-A6 | Tay vươn quá R01 ở tư thế đặt bóng R3 | Trung bình | Đã tính ở tư thế vươn xa nhất (481 mm, biên 19 mm — đo bằng code Lệnh 04); studio không kéo dài tay thêm |
+| R-A7 | Đường mang bóng: biên S1 mỏng 7,0° tại dây cung lật về vùng lửa (Lệnh 04 N-P0-05 + N-P1-08) | Trung bình | Kẹp lật −52,0° (đã sửa từ −59,0° — kẹp cũ cho S1min 0,017°, dài tay +0,5 mm là vi phạm); giữ đúng d=299,99 mm trên cung; còi S1 lắp chính xác ±1°; điểm gắp/cắm không trôi. Sim vật lý kiểm IK từng bước 10 mm dọc đường + quét mịn đường mỗi 0,05 mm — 13 PASS sau sửa. |
 
-**Điều kiện bổ sung sau kiểm tra độc lập:** băng tải phải DỪNG khi khay chờ đầy (khay chỉ chứa 2–3 bóng) — bản thảo ghi quy tắc dừng ngược logic ("chỉ dừng khi khay trống"). Studio thiết kế liên động dừng-khi-đầy bằng kỷ luật lái + cữ cơ khí (đã hết cổng servo, không thêm cảm biến tự ý).
+**Điều kiện bổ sung sau kiểm tra độc lập:** băng tải phải DỪNG khi khay chờ đầy (khay chỉ chứa 1 bóng) — bản thảo ghi quy tắc dừng ngược logic ("chỉ dừng khi khay trống"). Studio thiết kế liên động dừng-khi-đầy bằng kỷ luật lái + cữ cơ khí (đã hết cổng servo, không thêm cảm biến tự ý).
 
 ### A.7. Việc cần kiểm chứng trước khi studio vẽ
 
 | # | Kiểm chứng | Cách làm | Đạt khi |
 |---|---|---|---|
 | K-A1 | V-29: vị trí lỗ cờ thật | Đo trên núi thật: khoảng cách lỗ Ø45 tới chân núi, cao độ lỗ | Có số đo thật ±5 mm, thay cho giả định ~200 mm ±20 mm |
-| K-A2 | Băng nghiêng với bóng thật, góc 35–40° | Chạy thử băng nghiêng + con lăn với bóng thi đấu thật, 20 bóng liên tục | 0 kẹt, 0 lăn ngược trong 20 bóng; xác định góc tối ưu trong khoảng 35–40° |
+| K-A2 | Băng nghiêng với bóng thật, góc **45°** | Chạy thử băng nghiêng 45° + con lăn với bóng thi đấu thật, 20 bóng liên tục, kể cả dừng băng giữa chừng | 0 kẹt, 0 bóng rơi khỏi chân băng trong 20 bóng ở 45° (lăn ngược ≤30 mm nhờ gờ là bình thường); đo gia tốc lăn ngược thật để hiệu chuẩn số 4,16 m/s² |
 | K-A3 | Đọc màu tại cửa dừng | TCS3200 đọc bóng cam/xanh đã dừng tại cửa đọc, mỗi màu 20 lần | ≥19/20 đúng mỗi màu; xác định thời gian dừng tối thiểu |
 | K-A4 | Mô-men tay ở tư thế vươn xa nhất | Tính + thử tải: tay cầm bóng ở tư thế đặt R3 (vai ~80°, khuỷu duỗi) | MG996R giữ được bóng + tay không sụt góc trong 5 s |
 | K-A5 | Kẹp SG90 giữ bóng khi di chuyển | Kẹp bóng, di chuyển tay theo quỹ đạo thật 20 lần | 0 lần tuột |
-| K-A6 | R01 ở 3 tư thế trên mô hình thật | Đo bao hình bằng thước khi tay ở thu gọn / cắm cờ / đặt R3 | Cả 3 tư thế ≤500 mm một chiều, ≤850 mm cao; biên ≥20 mm (riêng tư thế cất: tay gập + cờ ≤295 mm) |
+| K-A6 | R01 ở 3 tư thế trên mô hình thật | Đo bao hình bằng thước khi tay ở thu gọn / cắm cờ / đặt R3 | Cả 3 tư thế ≤500 mm một chiều, ≤850 mm cao; cất ≤295 mm (biên ≥14 mm); cắm cờ danh nghĩa ≥9,5 mm, lỗ xa nhất đúng giới hạn 500 mm (biên 0 — phụ thuộc V-29) |
 
-Giả định mở (V-A1–V-A7 trong bản thảo): lỗ cờ ~200 mm (K-A1); bóng Ø~40 lăn được trên băng 35–40° (K-A2); TCS3200 đọc đúng khi bóng dừng ≥0,5 s (K-A3); MG996R đủ mô-men ở tư thế vươn xa (K-A4); sân đủ bóng trong tầm hút + đồng đội ~55–60đ/lượt; khay 2–3 bóng là đủ; cờ cắm bằng tay không cần ray dẫn hướng.
+Giả định mở (V-A1–V-A7 trong bản thảo): lỗ cờ ~200 mm (K-A1); bóng Ø~40 lăn được trên băng 35–40° (K-A2); TCS3200 đọc đúng khi bóng dừng ≥0,5 s (K-A3); MG996R đủ mô-men ở tư thế vươn xa (K-A4); sân đủ bóng trong tầm hút + đồng đội ~55–60đ/lượt; khay 1 bóng là đủ (trạm đọc + gắp đơn; bóng tiếp theo chờ ở đỉnh băng — Lệnh 04); cờ cắm bằng tay không cần ray dẫn hướng.
 
 ---
 
@@ -406,9 +411,9 @@ Thứ tự đo: đo P0 trước (V-29, V-1, V-C1, V-C2), rồi P1. "MỞ" = chư
 | Súng lò xo | Bỏ (cả 3 mẫu) | Bỏ (cả 3 mẫu) | Bỏ (cả 3 mẫu) |
 | Cờ | Tay tự cắm | Tay tháp tự cắm | Tay thò thụt tự cắm, cờ trước bóng sau |
 | Leo | Hoãn | **GIỮ — tời vít vô tận M4** | Hoãn (quyết định, không phải lỗi) |
-| Điểm robot (đã kiểm chứng) | **110đ** | **100đ** | **95đ** |
-| Điểm trận mục tiêu (đã kiểm chứng) | **~220–230đ** (×1,00) | **242đ** (×1,10, chỉ khi leo thành công; rớt về 220đ nếu leo fail) | **215đ** (×1,00); kỳ vọng thực tế **235–255đ** nhờ lượt 2 |
-| R01 — biên mỏng nhất | 0 mm (tư thế cất — phải giữ ≤295 mm); 30 mm (đặt R3) | 10–20 mm (tay vươn cắm cờ) | 5 mm worst-case (rộng cất 295 mm); 37 mm worst-case (vươn cờ) |
+| Điểm robot (đã kiểm chứng) | **140đ** (trần sau Lệnh 03; điểm thật 0đ tới khi sửa xong 4 P0) | **100đ** | **95đ** |
+| Điểm trận mục tiêu (đã kiểm chứng) | **~250–260đ** (×1,00) | **242đ** (×1,10, chỉ khi leo thành công; rớt về 220đ nếu leo fail) | **215đ** (×1,00); kỳ vọng thực tế **235–255đ** nhờ lượt 2 |
+| R01 — biên mỏng nhất | 14 mm (cất 281/295, nhánh xuống, khuỷu 77,1°); 19 mm (đặt R3 481/500); cắm cờ 9,5 mm (490,5/500; lỗ xa nhất 214 mm → 500,0 đúng giới hạn) | 10–20 mm (tay vươn cắm cờ) | 5 mm worst-case (rộng cất 295 mm); 37 mm worst-case (vươn cờ) |
 | Cổng (4 TT + 5 servo) | 4 + 5, dùng hết, **0 dự phòng** | 4 + 4, **S5 dự phòng** | 4 + 4, **S5 dự phòng** |
 | Rủi ro P0 lớn nhất | Bóng lăn ngược/kẹt chân băng (R-A1); đọc sai nếu bóng chưa dừng (R-A2) | Kẹt vít tải (R-B1); ngân sách leo 20 s chưa chứng minh (R-B4/B5) | Bóng kẹt dưới gầm / bênh bánh (R-C1); đọc sai trên bóng lăn → lệch FIFO (R-C2) |
 | Độ khó chế tạo | **Dễ nhất** — cơ cấu quen thuộc, toàn chi tiết phẳng/quay đơn giản | **Khó nhất** — vít tải + ống (gia công), tháp xoay (ổ/slew), tời leo | **Trung bình** — băng racetrack + tay thò thụt 3 đoạn (chủ yếu cắt laser + lắp), nhưng hút gầm là kiểu mới chưa từng thử |
@@ -470,7 +475,7 @@ Giữ lại làm phương án thứ ba nếu đội ưu tiên **tốc độ ch�
 
 **Mẫu A — Băng tải nghiêng + tay 2 bậc:**
 - Giữ tay gập + cờ dọc ≤295 mm ở tư thế cất (biên ≥5 mm) — bản thảo ghi 300 mm là đúng giới hạn, không có biên.
-- Tay vươn đặt bóng R3 ≤470 mm (biên 30 mm) — không kéo dài tay thêm, không thêm phụ kiện đầu tay.
+- Tay vươn đặt bóng R3: **đo lại bằng code sau Lệnh 03** (số cũ ≤470 mm theo băng 35° đã bị loại) — không kéo dài tay thêm, không thêm phụ kiện đầu tay.
 - Thiết kế liên động dừng băng khi khay chờ đầy (khay chỉ 2–3 bóng) bằng kỷ luật lái + cữ cơ khí — không thêm cảm biến khi chưa họp (đã hết cổng).
 - Gờ băng ≥15 mm, khoảng cách gờ < đường kính bóng; tấm chặn cong ở chân băng, khe hở ≤5 mm.
 - Vai/khuỷu dùng MG996R; SG90 chỉ kẹp, không chịu tải nâng.

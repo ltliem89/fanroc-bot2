@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="117mm" height="117mm" viewBox="0 0 117 117">
+  <rect x="0" y="0" width="117" height="117" fill="#ffffff" />
+  <!-- Outer cut line (Laser Red) -->
+  <rect x="28" y="28" width="61" height="33" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+  <!-- Origin datum (0,0) -->
+  <circle cx="28" cy="61" r="2.2" fill="#1d4ed8" />
+  <text x="26" y="67" font-family="monospace" font-size="4.2" font-weight="bold" fill="#1d4ed8">O(0,0)</text>
+  <!-- Overall dimensions -->
+  <text x="58.5" y="22" text-anchor="middle" font-family="monospace" font-size="5" font-weight="bold" fill="#0f172a">D03 · Tấm gạt phân luồng S4 · 61×33×10 mm (Formex 10 mm) · SL: 1</text>
+  <text x="58.5" y="73" text-anchor="middle" font-family="monospace" font-size="3.8" fill="#334155">Dung sai cat laser: ±0,5 mm | Gốc tọa độ tại góc dưới-trái tấm gạt (đầu trục servo).</text>
+  <text x="58.5" y="80" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Lap rap: Bắt vào trục servo S4 tại lỗ H1 (trục tại (−91, −26)); lắp sau D02, đỗ trong rãnh thành −Y của khay D01.</text>
+  
+  
+  
+  
+    <g>
+      <circle cx="36.00" cy="53.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="32.50" y1="53.00" x2="39.50" y2="53.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="36.00" y1="49.50" x2="36.00" y2="56.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="39.00" y="51.50" font-family="monospace" font-size="3.2" fill="#334155">H1 (8,8) Ø3</text>
+    </g>
+  
+</svg>

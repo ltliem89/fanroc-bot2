@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="136mm" height="164mm" viewBox="0 0 136 164">
+  <rect x="0" y="0" width="136" height="164" fill="#ffffff" />
+  <!-- Outer cut line (Laser Red) -->
+  <rect x="28" y="28" width="80" height="80" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+  <!-- Origin datum (0,0) -->
+  <circle cx="28" cy="108" r="2.2" fill="#1d4ed8" />
+  <text x="26" y="114" font-family="monospace" font-size="4.2" font-weight="bold" fill="#1d4ed8">O(0,0)</text>
+  <!-- Overall dimensions -->
+  <text x="68" y="22" text-anchor="middle" font-family="monospace" font-size="5" font-weight="bold" fill="#0f172a">E04 · Đế vai (tấm phẳng) · 80×80×10 mm (Formex 10 mm) · SL: 1</text>
+  <text x="68" y="120" text-anchor="middle" font-family="monospace" font-size="3.8" fill="#334155">Dung sai cat laser: ±0,5 mm | Gốc tọa độ tại góc trước-trái đế; tâm trục vai tại (58, 40) theo bản vẽ nắp A02.</text>
+  <text x="68" y="127" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Lap rap: Bắt lên nắp A02 tại 4 lỗ H5–H8; lỗ bắt servo chờ đo V-9 — CHƯA CẮT lỗ servo.</text>
+  <text x="68" y="134" text-anchor="middle" font-family="monospace" font-size="4" font-weight="bold" fill="#dc2626">CHỜ ĐO V-9 — CHƯA CẮT lỗ bắt servo MG996R.</text>
+  
+  
+  
+    <g>
+      <circle cx="38.00" cy="98.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="34.50" y1="98.00" x2="41.50" y2="98.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="38.00" y1="94.50" x2="38.00" y2="101.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="41.00" y="96.50" font-family="monospace" font-size="3.2" fill="#334155">H1 (10,10) Ø3</text>
+    </g>
+    <g>
+      <circle cx="98.00" cy="98.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="94.50" y1="98.00" x2="101.50" y2="98.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="98.00" y1="94.50" x2="98.00" y2="101.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="101.00" y="96.50" font-family="monospace" font-size="3.2" fill="#334155">H2 (70,10) Ø3</text>
+    </g>
+    <g>
+      <circle cx="38.00" cy="38.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="34.50" y1="38.00" x2="41.50" y2="38.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="38.00" y1="34.50" x2="38.00" y2="41.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="41.00" y="36.50" font-family="monospace" font-size="3.2" fill="#334155">H3 (10,70) Ø3</text>
+    </g>
+    <g>
+      <circle cx="98.00" cy="38.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="94.50" y1="38.00" x2="101.50" y2="38.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="98.00" y1="34.50" x2="98.00" y2="41.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="101.00" y="36.50" font-family="monospace" font-size="3.2" fill="#334155">H4 (70,70) Ø3</text>
+    </g>
+</svg>

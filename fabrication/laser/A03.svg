@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="336mm" height="324mm" viewBox="0 0 336 324">
+  <rect x="0" y="0" width="336" height="324" fill="#ffffff" />
+  <!-- Outer cut line (Laser Red) -->
+  <rect x="28" y="28" width="280" height="240" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+  <!-- Origin datum (0,0) -->
+  <circle cx="28" cy="268" r="2.2" fill="#1d4ed8" />
+  <text x="26" y="274" font-family="monospace" font-size="4.2" font-weight="bold" fill="#1d4ed8">O(0,0)</text>
+  <!-- Overall dimensions -->
+  <text x="168" y="22" text-anchor="middle" font-family="monospace" font-size="5" font-weight="bold" fill="#0f172a">A03 · Tấm hông (trái/phải) · 280×240×10 mm (Formex 10 mm) · SL: 2</text>
+  <text x="168" y="280" text-anchor="middle" font-family="monospace" font-size="3.8" fill="#334155">Dung sai cat laser: ±0,5 mm | Gốc tại góc trước-dưới tấm trái (nhìn từ ngoài): u = 140 − X_robot, v = Z − 40.</text>
+  <text x="168" y="287" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Lap rap: Tấm trái theo bản vẽ này. Tấm phải: mirror bản vẽ qua đường giữa u=140 trong CAM (không cắt 2 tấm giống hệt — lỗ trục sẽ lệch đối xứng). Bay bánh là khấc bán nguyệt ở mép đáy (tâm bay đúng mép đáy). Lỗ bắt vít CHỜ ĐO — chưa khoan.</text>
+  
+  
+  
+    <g>
+      <circle cx="208.00" cy="268.00" r="40.00" fill="none" stroke="#dc2626" stroke-width="0.55" />
+      <line x1="166.00" y1="268.00" x2="250.00" y2="268.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="208.00" y1="226.00" x2="208.00" y2="310.00" stroke="#64748b" stroke-width="0.2" />
+      <text x="249.50" y="266.50" font-family="monospace" font-size="3.2" fill="#334155">Bay bánh xe H01 (180,0) Ø80</text>
+    </g>
+  
+    <g>
+      <circle cx="97.60" cy="255.50" r="5.25" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="90.35" y1="255.50" x2="104.85" y2="255.50" stroke="#64748b" stroke-width="0.2" />
+      <line x1="97.60" y1="248.25" x2="97.60" y2="262.75" stroke="#64748b" stroke-width="0.2" />
+      <text x="104.35" y="254.00" font-family="monospace" font-size="3.2" fill="#334155">Trục puli chân C03 (69.6,12.5) Ø10.5</text>
+    </g>
+</svg>

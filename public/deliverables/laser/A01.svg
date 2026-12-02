@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="336mm" height="364mm" viewBox="0 0 336 364">
+  <rect x="0" y="0" width="336" height="364" fill="#ffffff" />
+  <!-- Outer cut line (Laser Red) -->
+  <rect x="28" y="28" width="280" height="280" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+  <!-- Origin datum (0,0) -->
+  <circle cx="28" cy="308" r="2.2" fill="#1d4ed8" />
+  <text x="26" y="314" font-family="monospace" font-size="4.2" font-weight="bold" fill="#1d4ed8">O(0,0)</text>
+  <!-- Overall dimensions -->
+  <text x="168" y="22" text-anchor="middle" font-family="monospace" font-size="5" font-weight="bold" fill="#0f172a">A01 · Tấm đáy khung · 280×280×10 mm (Formex 10 mm) · SL: 1</text>
+  <text x="168" y="320" text-anchor="middle" font-family="monospace" font-size="3.8" fill="#334155">Dung sai cat laser: ±0,5 mm | Gốc tọa độ tại góc trước-trái tấm (mặt trước = phía con lăn).</text>
+  <text x="168" y="327" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Lap rap: Lệnh 04 lát 1 (N-P0-03): 3 mảnh như mô hình, thay bản 1 tấm đặc cũ (chặn nhánh về băng + bánh/mô-tơ xuyên tấm) — cắt 1 tấm 280×280 theo bản vẽ này được đủ 3 mảnh. Lắp với A03 (hông) bằng 4 ốc M3 góc + A04 giằng góc; mặt khoét bay hướng trước. Giếng bánh/mô-tơ hở mép hông Y=±140.</text>
+  
+  
+    <g>
+      <rect x="28.00" y="97.00" width="100.00" height="142.00" fill="none" stroke="#dc2626" stroke-width="0.55" />
+      <text x="78.00" y="169.20" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Giếng băng (100×142)</text>
+    </g>
+    <g>
+      <rect x="88.00" y="239.00" width="40.00" height="69.00" fill="none" stroke="#dc2626" stroke-width="0.55" />
+      <text x="108.00" y="274.70" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Khe trục puli chân (trái) (40×69)</text>
+    </g>
+    <g>
+      <rect x="88.00" y="28.00" width="40.00" height="69.00" fill="none" stroke="#dc2626" stroke-width="0.55" />
+      <text x="108.00" y="63.70" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Khe trục puli chân (phải) (40×69)</text>
+    </g>
+    <g>
+      <rect x="166.00" y="265.00" width="84.00" height="43.00" fill="none" stroke="#dc2626" stroke-width="0.55" />
+      <text x="208.00" y="287.70" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Giếng bánh + mô-tơ TT (trái) (84×43)</text>
+    </g>
+    <g>
+      <rect x="166.00" y="28.00" width="84.00" height="43.00" fill="none" stroke="#dc2626" stroke-width="0.55" />
+      <text x="208.00" y="50.70" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Giếng bánh + mô-tơ TT (phải) (84×43)</text>
+    </g>
+  
+  
+    <g>
+      <circle cx="43.00" cy="293.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="39.50" y1="293.00" x2="46.50" y2="293.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="43.00" y1="289.50" x2="43.00" y2="296.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="46.00" y="291.50" font-family="monospace" font-size="3.2" fill="#334155">H1 (15,15) Ø3</text>
+    </g>
+    <g>
+      <circle cx="293.00" cy="293.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="289.50" y1="293.00" x2="296.50" y2="293.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="293.00" y1="289.50" x2="293.00" y2="296.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="296.00" y="291.50" font-family="monospace" font-size="3.2" fill="#334155">H2 (265,15) Ø3</text>
+    </g>
+    <g>
+      <circle cx="43.00" cy="43.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="39.50" y1="43.00" x2="46.50" y2="43.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="43.00" y1="39.50" x2="43.00" y2="46.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="46.00" y="41.50" font-family="monospace" font-size="3.2" fill="#334155">H3 (15,265) Ø3</text>
+    </g>
+    <g>
+      <circle cx="293.00" cy="43.00" r="1.50" fill="none" stroke="#dc2626" stroke-width="0.45" />
+      <line x1="289.50" y1="43.00" x2="296.50" y2="43.00" stroke="#64748b" stroke-width="0.2" />
+      <line x1="293.00" y1="39.50" x2="293.00" y2="46.50" stroke="#64748b" stroke-width="0.2" />
+      <text x="296.00" y="41.50" font-family="monospace" font-size="3.2" fill="#334155">H4 (265,265) Ø3</text>
+    </g>
+  
+</svg>

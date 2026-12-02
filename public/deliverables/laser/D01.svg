@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="182.4mm" height="190mm" viewBox="0 0 182.4 190">
+  <rect x="0" y="0" width="182.4" height="190" fill="#ffffff" />
+  <!-- Outer cut line (Laser Red) -->
+  <rect x="28" y="28" width="96" height="45" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+  <!-- Origin datum (0,0) -->
+  <circle cx="28" cy="73" r="2.2" fill="#1d4ed8" />
+  <text x="26" y="79" font-family="monospace" font-size="4.2" font-weight="bold" fill="#1d4ed8">O(0,0)</text>
+  <!-- Overall dimensions -->
+  <text x="76" y="22" text-anchor="middle" font-family="monospace" font-size="5" font-weight="bold" fill="#0f172a">D01 · Khay chờ — vách +Y + 2 đoạn vách −Y + dốc + tai chặn · 96×45×10 mm (Formex 10 mm) · SL: 1</text>
+  <text x="76" y="85" text-anchor="middle" font-family="monospace" font-size="3.8" fill="#334155">Dung sai cat laser: ±0,5 mm | Gốc tọa độ tại góc sau-dưới thành khay (X=−105). Tấm chính = vách +Y (96×45, đặc).</text>
+  <text x="76" y="92" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Lap rap: Lắp 2 bên khay (X −105…−9), bắt vào nắp A02 bằng ốc M3; đáy khay là mặt nắp A02 — không còn tấm đáy rời (Lệnh 03 dời khay +75, bỏ phần vươn sau). Lệnh 04: vách −Y chẻ 2 đoạn (X −105…−91 dài 14 + X −30…−9 dài 21) chừa rãnh X −91…−30 cho tấm gạt S4 đỗ sát tường (tấm gạt 61×4×33 tại Y −28..−24 — CẮT ĐÚNG 2 đoạn, không cắt vách −Y nguyên tấm sẽ chắn gạt).</text>
+  
+  
+  
+  
+  
+    <g>
+      <rect x="28.00" y="107.00" width="14.00" height="45.00" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+      <text x="35.00" y="158.00" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Vách −Y sau (X −105…−91) (14×45)</text>
+    </g>
+    <g>
+      <rect x="54.00" y="107.00" width="21.00" height="45.00" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+      <text x="64.50" y="158.00" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Vách −Y trước (X −30…−9) (21×45)</text>
+    </g>
+    <g>
+      <rect x="87.00" y="107.00" width="35.40" height="44.00" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+      <text x="104.70" y="157.00" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Tấm dốc 8° (X −110…−75) (35.4×44) — Formex 2 mm (không phải 10 mm) — mặt dốc Z 284,9…280,0; chưa hiệu chuẩn (K-A2)</text>
+    </g>
+    <g>
+      <rect x="134.40" y="107.00" width="4.00" height="6.00" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+      <text x="136.40" y="119.00" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Tai chặn cuối (X −55…−51) (4×6) — Cắt 4×6 từ Formex 10 mm rồi xén còn cao 6 mm (Z 280…286); Y ±16…±22</text>
+    </g>
+    <g>
+      <rect x="150.40" y="107.00" width="4.00" height="6.00" fill="#f8fafc" stroke="#dc2626" stroke-width="0.7" />
+      <text x="152.40" y="119.00" text-anchor="middle" font-family="monospace" font-size="3.5" fill="#475569">Tai chặn cuối (X −55…−51) (4×6) — Cắt 4×6 từ Formex 10 mm rồi xén còn cao 6 mm (Z 280…286); Y ±16…±22</text>
+    </g>
+</svg>
