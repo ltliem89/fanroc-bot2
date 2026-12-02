@@ -1,670 +1,926 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  MM_SCALE,
-  PARTS_BY_ID,
+  ARM_L1_MM,
+  ARM_L2_MM,
+  SHOULDER_S_MM,
+  SHOULDER_Z_MM,
+  TRENCH_SPECS,
   type RobotPose,
 } from '../data/robotSpec';
+import {
+  buildRobotAssembly,
+  sampleBeltPositionLocal,
+  type CollisionAndScaleReport,
+  type RobotAssemblyHandle,
+} from '../three/buildRobot';
 import { createRobotMaterials } from '../three/materials';
-import { buildRobotAssembly } from '../three/buildRobot';
+import { exportObject3DToSTL } from '../utils/exporters';
+
+export interface SimTelemetry {
+  timeSec: number;
+  phaseLabel: string;
+  activeStepLabel: string;
+  score: number;
+  flagPlanted: boolean;
+  ballsScored: number;
+  r1Count: number;
+  r2Count: number;
+  r3Count: number;
+  fireCount: number;
+  trayCount: number;
+  beltStoppedByFullTray: boolean;
+  readingGateClosed: boolean;
+  diverterDir: 'center' | 'blue_left' | 'orange_right';
+}
+
+export interface RobotViewportHandle {
+  exportPartSTL: (partId: string) => string | null;
+  getCollisionAndScaleReport: () => CollisionAndScaleReport | null;
+  toggleRecording: () => boolean;
+}
 
 export interface RobotViewportProps {
-  explodeTarget: number; // 0..1
   pose: RobotPose;
+  explodePercent: number;
   showDimensions: boolean;
   showGrid: boolean;
   micaWireframe: boolean;
   autoRotate: boolean;
   selectedPartId: string | null;
-  assemblyStepLimit: number | null; // null = show all 12 steps; 1..12 = progressive assembly
-  barrelAngleDeg: number; // -5..45
-  flagExtended: boolean;
+  highlightedPartIds: string[] | null;
+  resetSignal: number;
+  simMode: boolean;
+  simPlaying: boolean;
+  simSpeed: 0.5 | 1 | 2;
+  simResetSignal: number;
   onSelectPart: (partId: string | null) => void;
-  resetCameraTrigger: number;
+  onSimTelemetry?: (telemetry: SimTelemetry) => void;
+  onRecordingChange?: (recording: boolean) => void;
 }
-
-interface HoverTooltipState {
-  partId: string;
-  x: number;
-  y: number;
-}
-
-const S = MM_SCALE;
-const _tmpVec = new THREE.Vector3();
-const _highlightColor = new THREE.Color(0x0ea5e9);
-const _hoverColor = new THREE.Color(0x38bdf8);
 
 function detectSoftwareWebGL(): boolean {
   try {
-    const gl = document.createElement('canvas').getContext('webgl2');
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
     if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param));
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    if (debugInfo) {
+      const rendererStr = String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL));
+      if (/SwiftShader|llvmpipe|Software|Mesa|Microsoft Basic/i.test(rendererStr)) {
+        return true;
+      }
+    }
+    return false;
   } catch {
     return true;
   }
 }
 
-export function RobotViewport(props: RobotViewportProps) {
-  const mountRef = useRef<HTMLDivElement | null>(null);
-  const [tooltip, setTooltip] = useState<HoverTooltipState | null>(null);
-  const [webglError, setWebglError] = useState<string | null>(null);
+const DEFAULT_CAM_POS = new THREE.Vector3(-590, 445, -650);
+const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 210, -25);
 
-  // Store latest props in a ref so the Three.js mount effect never tears down WebGL
-  const propsRef = useRef(props);
-  propsRef.current = props;
+const SIM_CAM_POS = new THREE.Vector3(-700, 520, -680);
+const SIM_CAM_TARGET = new THREE.Vector3(20, 165, -155);
 
-  const cameraResetRef = useRef(props.resetCameraTrigger);
-  const requestRenderFnRef = useRef<(() => void) | null>(null);
+// Shoulder pivot in Three.js world (mm): X=0, Y=Z_spec=300, Z=s-140 = 58-140 = -82
+const SHOULDER_THREE = new THREE.Vector3(0, SHOULDER_Z_MM, SHOULDER_S_MM - 140);
+const PEAK_HOLE_Z_THREE = -140 - TRENCH_SPECS.PEAK.frontDistMm; // -344.5 -> 484.5 mm from rear +140!
 
-  // Notify on-demand renderer whenever props change
-  useEffect(() => {
-    requestRenderFnRef.current?.();
-  }, [
-    props.explodeTarget,
-    props.pose,
-    props.showDimensions,
-    props.showGrid,
-    props.micaWireframe,
-    props.autoRotate,
-    props.selectedPartId,
-    props.assemblyStepLimit,
-    props.barrelAngleDeg,
-    props.flagExtended,
-    props.resetCameraTrigger,
-  ]);
+const ZONE_SCORE: Record<'fire' | 'R1' | 'R2' | 'R3', number> = {
+  fire: 5,
+  R1: TRENCH_SPECS.R1.score,
+  R2: TRENCH_SPECS.R2.score,
+  R3: TRENCH_SPECS.R3.score,
+};
 
-  useEffect(() => {
-    const container = mountRef.current;
-    if (!container) return;
+export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>(
+  function RobotViewport(
+    {
+      pose,
+      explodePercent,
+      showDimensions,
+      showGrid,
+      micaWireframe,
+      autoRotate,
+      selectedPartId,
+      highlightedPartIds,
+      resetSignal,
+      simMode,
+      simPlaying,
+      simSpeed,
+      simResetSignal,
+      onSelectPart,
+      onSimTelemetry,
+      onRecordingChange,
+    },
+    ref
+  ) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const assemblyRef = useRef<RobotAssemblyHandle | null>(null);
+    const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const recordedChunksRef = useRef<Blob[]>([]);
+    const isRecordingRef = useRef(false);
 
-    const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      setWebglError('Trình duyệt không hỗ trợ WebGL để hiển thị mô hình 3D.');
-      return;
-    }
+    const stateRef = useRef({
+      pose,
+      explodePercent,
+      showDimensions,
+      showGrid,
+      micaWireframe,
+      autoRotate,
+      selectedPartId,
+      highlightedPartIds,
+      simMode,
+      simPlaying,
+      simSpeed,
+    });
 
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    container.appendChild(renderer.domElement);
-
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setWebglError('Ngữ cảnh đồ họa WebGL tạm gián đoạn. Đang khôi phục...');
+    stateRef.current = {
+      pose,
+      explodePercent,
+      showDimensions,
+      showGrid,
+      micaWireframe,
+      autoRotate,
+      selectedPartId,
+      highlightedPartIds,
+      simMode,
+      simPlaying,
+      simSpeed,
     };
-    const onContextRestored = () => {
-      setWebglError(null);
-      requestRender();
-    };
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
-    // Scene & horizon-matched FogExp2
-    const scene = new THREE.Scene();
-    const bgColor = new THREE.Color(0xeef1f5);
-    scene.background = bgColor;
-    scene.fog = new THREE.FogExp2(0xeef1f5, 0.036);
+    const onSelectPartRef = useRef(onSelectPart);
+    onSelectPartRef.current = onSelectPart;
+    const onSimTelemetryRef = useRef(onSimTelemetry);
+    onSimTelemetryRef.current = onSimTelemetry;
+    const onRecordingChangeRef = useRef(onRecordingChange);
+    onRecordingChangeRef.current = onRecordingChange;
 
-    // Procedural Studio Environment Map (RoomEnvironment)
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.78;
-    pmremGenerator.dispose();
+    const resetTriggerRef = useRef(0);
+    const simTimeRef = useRef(0);
+    const simResetCounterRef = useRef(simResetSignal);
+    const prevSimModeRef = useRef(simMode);
 
-    // Camera (3/4 front-left studio CAD angle showing intake roller, wheels, launcher & flag cleanly)
-    const camera = new THREE.PerspectiveCamera(
-      38,
-      container.clientWidth / Math.max(container.clientHeight, 1),
-      0.1,
-      80
+    useEffect(() => {
+      if (resetSignal > 0) resetTriggerRef.current += 1;
+    }, [resetSignal]);
+
+    useEffect(() => {
+      if (simResetSignal !== simResetCounterRef.current) {
+        simResetCounterRef.current = simResetSignal;
+        simTimeRef.current = 0;
+      }
+    }, [simResetSignal]);
+
+    useEffect(() => {
+      if (simMode !== prevSimModeRef.current) {
+        prevSimModeRef.current = simMode;
+        if (simMode) simTimeRef.current = 0;
+        resetTriggerRef.current += 1;
+      }
+    }, [simMode]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        exportPartSTL: (partId: string) => {
+          const assembly = assemblyRef.current;
+          if (!assembly) return null;
+          const node = assembly.parts.get(partId);
+          if (!node) return null;
+          return exportObject3DToSTL(node.group);
+        },
+        getCollisionAndScaleReport: () => {
+          const assembly = assemblyRef.current;
+          if (!assembly) return null;
+          return assembly.runCollisionAndScaleAudit();
+        },
+        toggleRecording: () => {
+          const renderer = rendererRef.current;
+          if (!renderer) return false;
+          if (isRecordingRef.current && mediaRecorderRef.current) {
+            mediaRecorderRef.current.stop();
+            isRecordingRef.current = false;
+            onRecordingChangeRef.current?.(false);
+            return false;
+          }
+          try {
+            const stream = renderer.domElement.captureStream(30);
+            const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+              ? 'video/webm;codecs=vp9'
+              : 'video/webm';
+            const recorder = new MediaRecorder(stream, { mimeType: mime });
+            recordedChunksRef.current = [];
+            recorder.ondataavailable = (ev) => {
+              if (ev.data.size > 0) recordedChunksRef.current.push(ev.data);
+            };
+            recorder.onstop = () => {
+              const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `bot1-mau-a-vong2-${Date.now()}.webm`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+            };
+            recorder.start(200);
+            mediaRecorderRef.current = recorder;
+            isRecordingRef.current = true;
+            onRecordingChangeRef.current?.(true);
+            return true;
+          } catch {
+            isRecordingRef.current = false;
+            onRecordingChangeRef.current?.(false);
+            return false;
+          }
+        },
+      }),
+      []
     );
-    const defaultCamPos = new THREE.Vector3(-4.4, 3.35, -4.65);
-    const defaultTarget = new THREE.Vector3(0, 1.45, 0.12);
-    camera.position.copy(defaultCamPos);
 
-    // OrbitControls
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(defaultTarget);
-    controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.065;
-    controls.minDistance = 2.0;
-    controls.maxDistance = 22.0;
-    controls.maxPolarAngle = Math.PI * 0.495;
-    controls.autoRotateSpeed = 1.4;
-    controls.update();
+    useEffect(() => {
+      const container = containerRef.current;
+      if (!container) return;
 
-    // Balanced 3-point Studio Lighting Rig (warm key + cool hemisphere fill + crisp rim)
-    const hemiLight = new THREE.HemisphereLight(0xf0f6ff, 0xcbd5e1, 0.85);
-    scene.add(hemiLight);
+      const isSoftwareGl = detectSoftwareWebGL();
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
 
-    const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.0);
-    keyLight.position.set(5.5, 9.5, -5.2);
-    keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 26;
-    const d = 4.6;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
-    scene.add(keyLight);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xeef1f5);
+      scene.fog = new THREE.FogExp2(0xeef1f5, 0.00024);
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.95);
-    rimLight.position.set(-6.0, 5.0, 6.2);
-    scene.add(rimLight);
+      const camera = new THREE.PerspectiveCamera(38, width / height, 5, 8000);
+      camera.position.copy(DEFAULT_CAM_POS);
+      camera.layers.enable(0);
+      camera.layers.enable(1);
 
-    // Studio floor plane (receives soft shadows)
-    const floorGeo = new THREE.PlaneGeometry(40, 40);
-    floorGeo.rotateX(-Math.PI / 2);
-    const floorMat = new THREE.ShadowMaterial({ opacity: 0.16 });
-    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.receiveShadow = true;
-    floorMesh.position.y = 0;
-    scene.add(floorMesh);
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: isSoftwareGl ? 'default' : 'high-performance',
+        preserveDrawingBuffer: true,
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+      rendererRef.current = renderer;
 
-    // Metric studio floor grid (100mm = 1 unit subdivisions, 20mm minor ticks)
-    const gridHelper = new THREE.GridHelper(16, 32, 0x94a3b8, 0xcbd5e1);
-    gridHelper.position.y = 0.003;
-    const gridMat = gridHelper.material as THREE.Material;
-    gridMat.transparent = true;
-    gridMat.opacity = 0.55;
-    gridMat.polygonOffset = true;
-    gridMat.polygonOffsetFactor = -1;
-    gridMat.polygonOffsetUnits = -1;
-    scene.add(gridHelper);
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const envScene = new RoomEnvironment();
+      const envRT = pmremGenerator.fromScene(envScene, 0.04);
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.65;
+      envScene.dispose();
+      pmremGenerator.dispose();
 
-    // Build Materials & Robot Assembly
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    const mats = createRobotMaterials(maxAniso, isSoftwareGl);
-    const robot = buildRobotAssembly(mats);
-    scene.add(robot.root);
+      const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0xcbd5e1, 0.72);
+      scene.add(hemiLight);
 
-    // Soft radial contact shadow directly beneath chassis
-    const contactGeo = new THREE.PlaneGeometry(4.2, 4.6);
-    contactGeo.rotateX(-Math.PI / 2);
-    const contactShadow = new THREE.Mesh(contactGeo, mats.contactShadow);
-    contactShadow.position.set(0, 0.001, 0.05);
-    scene.add(contactShadow);
-
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
-
-    // Per-mesh isolated highlight management (clones material only while hovered/selected)
-    const originalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
-    const activeCloneMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
-    let hoveredPartId: string | null = null;
-    let appliedSelectedId: string | null = null;
-    let appliedHoveredId: string | null = null;
-    let appliedMicaWire = false;
-
-    function restoreMeshMaterial(mesh: THREE.Mesh) {
-      const orig = originalMaterials.get(mesh);
-      if (orig) {
-        mesh.material = orig;
+      const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.55);
+      keyLight.position.set(580, 960, -540);
+      if (!isSoftwareGl) {
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.set(2048, 2048);
+        keyLight.shadow.camera.near = 50;
+        keyLight.shadow.camera.far = 3200;
+        const d = 620;
+        keyLight.shadow.camera.left = -d;
+        keyLight.shadow.camera.right = d;
+        keyLight.shadow.camera.top = d;
+        keyLight.shadow.camera.bottom = -d;
+        keyLight.shadow.bias = -0.0005;
       }
-      const cloned = activeCloneMaterials.get(mesh);
-      if (cloned) {
-        if (Array.isArray(cloned)) cloned.forEach((m) => m.dispose());
-        else cloned.dispose();
-        activeCloneMaterials.delete(mesh);
-      }
-    }
+      scene.add(keyLight);
 
-    function tintMaterial(
-      mat: THREE.Material | THREE.Material[],
-      emissiveHex: THREE.Color,
-      intensity: number
-    ): THREE.Material | THREE.Material[] {
-      const applyOne = (m: THREE.Material) => {
-        const c = m.clone();
-        if ('emissive' in c && (c as THREE.MeshStandardMaterial).emissive) {
-          const std = c as THREE.MeshStandardMaterial;
-          std.emissive.copy(emissiveHex);
-          std.emissiveIntensity = intensity;
-        }
-        return c;
-      };
-      return Array.isArray(mat) ? mat.map(applyOne) : applyOne(mat);
-    }
+      const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.58);
+      fillLight.position.set(-640, 480, 520);
+      scene.add(fillLight);
 
-    function syncPartHighlights(selectedId: string | null, hoverId: string | null, micaWire: boolean) {
-      if (
-        selectedId === appliedSelectedId &&
-        hoverId === appliedHoveredId &&
-        micaWire === appliedMicaWire
-      ) {
-        return;
-      }
+      const rimLight = new THREE.DirectionalLight(0xffffff, 0.42);
+      rimLight.position.set(160, 420, 740);
+      scene.add(rimLight);
 
-      // First restore any previously highlighted meshes
-      for (const mesh of activeCloneMaterials.keys()) {
-        restoreMeshMaterial(mesh);
-      }
+      const floorGeo = new THREE.PlaneGeometry(5000, 5000);
+      floorGeo.rotateX(-Math.PI / 2);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0xe6ebf0,
+        roughness: 0.92,
+        metalness: 0.0,
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.receiveShadow = true;
+      scene.add(floor);
 
-      // Sync mica wireframe mode across mica meshes
-      for (const mesh of robot.micaMeshes) {
-        const baseMat = micaWire ? mats.micaWire : mats.mica;
-        mesh.material = baseMat;
-        originalMaterials.set(mesh, baseMat);
-      }
+      const grid = new THREE.GridHelper(1600, 32, 0xb8c4d2, 0xd4dde7);
+      grid.position.y = 0.8;
+      scene.add(grid);
 
-      // Apply highlight for hovered & selected parts
-      const applyToPart = (partId: string, color: THREE.Color, intensity: number) => {
-        const node = robot.parts.get(partId);
-        if (!node) return;
-        for (const mesh of node.meshes) {
-          if (!originalMaterials.has(mesh)) {
-            originalMaterials.set(mesh, mesh.material);
-          }
-          const orig = originalMaterials.get(mesh)!;
-          const cloned = tintMaterial(orig, color, intensity);
-          mesh.material = cloned;
-          activeCloneMaterials.set(mesh, cloned);
-        }
-      };
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      const mats = createRobotMaterials(maxAniso, isSoftwareGl);
+      const assembly = buildRobotAssembly(mats);
+      assemblyRef.current = assembly;
+      scene.add(assembly.root);
 
-      if (hoverId && hoverId !== selectedId) {
-        applyToPart(hoverId, _hoverColor, 0.24);
-      }
-      if (selectedId) {
-        applyToPart(selectedId, _highlightColor, 0.36);
-      }
+      const shadowPlaneGeo = new THREE.PlaneGeometry(420, 440);
+      shadowPlaneGeo.rotateX(-Math.PI / 2);
+      const contactShadowMesh = new THREE.Mesh(shadowPlaneGeo, mats.contactShadow);
+      contactShadowMesh.position.set(0, 0.4, 0);
+      scene.add(contactShadowMesh);
 
-      appliedSelectedId = selectedId;
-      appliedHoveredId = hoverId;
-      appliedMicaWire = micaWire;
-    }
+      const highlightGroup = new THREE.Group();
+      scene.add(highlightGroup);
+      const highlightMat = new THREE.LineBasicMaterial({
+        color: 0x0284c7,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const stepHighlightMat = new THREE.LineBasicMaterial({
+        color: 0xea580c,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.85,
+      });
 
-    // Kinematics state (smoothly damped every frame)
-    let curExplode = propsRef.current.explodeTarget;
-    let curLoadFactor = propsRef.current.pose === 'load' ? 1 : 0;
-    let curFireFactor = propsRef.current.pose === 'fire' ? 1 : 0;
-    let curBarrelDeg = propsRef.current.barrelAngleDeg;
-    let curFlagSlide = propsRef.current.flagExtended ? 1 : 0;
-    let cameraGoalPos: THREE.Vector3 | null = null;
-    let cameraGoalTarget: THREE.Vector3 | null = null;
-
-    // Raycasting setup (layer 1 only)
-    const raycaster = new THREE.Raycaster();
-    raycaster.layers.set(1);
-    const pointerNdc = new THREE.Vector2();
-    let lastRaycastMs = 0;
-    let pointerDownPos = { x: 0, y: 0 };
-
-    function getIntersectedPartId(clientX: number, clientY: number): string | null {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(robot.interactableMeshes, false);
-      for (const hit of hits) {
-        if (!hit.object.visible) continue;
-        // Ensure parent group is visible too
-        let p: THREE.Object3D | null = hit.object;
-        let visible = true;
-        while (p) {
-          if (!p.visible) {
-            visible = false;
-            break;
-          }
-          p = p.parent;
-        }
-        if (visible && hit.object.userData.partId) {
-          return hit.object.userData.partId as string;
-        }
-      }
-      return null;
-    }
-
-    const onPointerMove = (e: PointerEvent) => {
-      const now = performance.now();
-      if (now - lastRaycastMs < 36) return;
-      lastRaycastMs = now;
-      const hitId = getIntersectedPartId(e.clientX, e.clientY);
-      if (hitId !== hoveredPartId) {
-        hoveredPartId = hitId;
-        renderer.domElement.style.cursor = hitId ? 'pointer' : 'grab';
-        requestRender();
-      }
-      if (hitId) {
-        setTooltip({ partId: hitId, x: e.clientX, y: e.clientY });
-      } else {
-        setTooltip((prev) => (prev ? null : prev));
-      }
-    };
-
-    const onPointerLeave = () => {
-      if (hoveredPartId !== null) {
-        hoveredPartId = null;
-        renderer.domElement.style.cursor = 'grab';
-        setTooltip(null);
-        requestRender();
-      }
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      pointerDownPos = { x: e.clientX, y: e.clientY };
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      const dx = e.clientX - pointerDownPos.x;
-      const dy = e.clientY - pointerDownPos.y;
-      if (dx * dx + dy * dy > 36) return; // Dragged camera, not a click
-      const hitId = getIntersectedPartId(e.clientX, e.clientY);
-      propsRef.current.onSelectPart(hitId);
-      requestRender();
-    };
-
-    renderer.domElement.addEventListener('pointermove', onPointerMove);
-    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
-
-    // Cancel camera glide when user takes manual orbit control
-    const onControlStart = () => {
-      cameraGoalPos = null;
-      cameraGoalTarget = null;
-    };
-    const onControlChange = () => {
-      requestRender();
-    };
-    controls.addEventListener('start', onControlStart);
-    controls.addEventListener('change', onControlChange);
-
-    // Render scheduling (on-demand + smooth transition settling, paced with afterDraw on software WebGL)
-    let frameId = 0;
-    let disposed = false;
-    let renderBusy = false;
-    let renderDirty = false;
-    let lastTime = performance.now();
-
-    function afterDraw(cb: () => void) {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
-
-    function updateSceneState(dt: number): boolean {
-      const p = propsRef.current;
-      let needsMoreFrames = false;
-
-      // Reset camera trigger
-      if (p.resetCameraTrigger !== cameraResetRef.current) {
-        cameraResetRef.current = p.resetCameraTrigger;
-        cameraGoalPos = defaultCamPos.clone();
-        cameraGoalTarget = defaultTarget.clone();
-      }
-
-      // Smoothly glide camera if resetting
-      if (cameraGoalPos && cameraGoalTarget) {
-        const alpha = 1 - Math.exp(-7 * dt);
-        camera.position.lerp(cameraGoalPos, alpha);
-        controls.target.lerp(cameraGoalTarget, alpha);
-        if (
-          camera.position.distanceTo(cameraGoalPos) < 0.015 &&
-          controls.target.distanceTo(cameraGoalTarget) < 0.015
-        ) {
-          camera.position.copy(cameraGoalPos);
-          controls.target.copy(cameraGoalTarget);
-          cameraGoalPos = null;
-          cameraGoalTarget = null;
-        } else {
-          needsMoreFrames = true;
-        }
-      }
-
-      // Visibility toggles
-      gridHelper.visible = p.showGrid;
-      robot.dimensionsGroup.visible = p.showDimensions;
-      controls.autoRotate = !isSoftwareGl && p.autoRotate;
-      if (controls.autoRotate) needsMoreFrames = true;
-
-      // Highlight & Mica wireframe sync
-      syncPartHighlights(p.selectedPartId, hoveredPartId, p.micaWireframe);
-
-      // Exponential damping of explode & mechanism poses
-      const targetExplode = p.explodeTarget;
-      const targetLoad = p.pose === 'load' ? 1 : 0;
-      const targetFire = p.pose === 'fire' ? 1 : 0;
-      const targetFlagSlide = p.flagExtended ? 1 : 0;
-      const targetAngle =
-        p.pose === 'load' ? 0 : p.barrelAngleDeg;
-
-      const k = 7.5;
-      curExplode = THREE.MathUtils.damp(curExplode, targetExplode, k, dt);
-      curLoadFactor = THREE.MathUtils.damp(curLoadFactor, targetLoad, k, dt);
-      curFireFactor = THREE.MathUtils.damp(curFireFactor, targetFire, k, dt);
-      curBarrelDeg = THREE.MathUtils.damp(curBarrelDeg, targetAngle, k, dt);
-      curFlagSlide = THREE.MathUtils.damp(curFlagSlide, targetFlagSlide, k, dt);
-
-      if (
-        Math.abs(curExplode - targetExplode) > 0.001 ||
-        Math.abs(curLoadFactor - targetLoad) > 0.001 ||
-        Math.abs(curFireFactor - targetFire) > 0.001 ||
-        Math.abs(curBarrelDeg - targetAngle) > 0.05 ||
-        Math.abs(curFlagSlide - targetFlagSlide) > 0.001
-      ) {
-        needsMoreFrames = true;
-      }
-
-      // Assembly step visibility filter
-      const stepLimit = p.assemblyStepLimit;
-      for (const [id, node] of robot.parts) {
-        const spec = PARTS_BY_ID[id];
-        const visible = stepLimit === null || spec.assemblyStep <= stepLimit;
-        node.group.visible = visible;
-
-        // Compute base + linear explode vector
-        _tmpVec.copy(node.basePos).addScaledVector(node.explodeVec, curExplode);
-
-        // Apply vertical rail drop for gun assembly during LOAD pose (when not exploded)
-        const poseScale = 1 - curExplode;
-        if (robot.gunCarriageOffsetParts.includes(id)) {
-          // Drop by 195 mm along Y so barrel aligns smoothly toward Ø42 feed chute (Z≈75..100)
-          _tmpVec.y -= 175 * S * curLoadFactor * poseScale;
-          // Shift barrel slightly rearward in LOAD so breech sits directly over Ø42 hole at Y=240
-          _tmpVec.z += 22 * S * curLoadFactor * poseScale;
-        }
-
-        // Apply flag telescoping extension (+200 mm along +Y -> +ThreeZ)
-        if (robot.flagSlideParts.includes(id)) {
-          _tmpVec.z += 200 * S * curFlagSlide * poseScale;
-        }
-
-        node.group.position.copy(_tmpVec);
-      }
-
-      // Update carriage block inside Q09 vertical rails
-      robot.carriageBlock.position.y = (55 - 115 * curLoadFactor * (1 - curExplode)) * S;
-
-      // Update barrel, piston & spring pitch rotation around +X
-      const pitchRad = THREE.MathUtils.degToRad(curBarrelDeg * (1 - curExplode));
-      robot.barrelNode.group.rotation.x = pitchRad;
-      robot.pistonNode.group.rotation.x = pitchRad;
-      robot.springNode.group.rotation.x = pitchRad;
-      robot.cradleNode.group.rotation.x = pitchRad * 0.5;
-
-      // Compress spring & retract piston visually in FIRE mode
-      const compress = curFireFactor * (1 - curExplode);
-      robot.springNode.group.scale.z = 1 - 0.36 * compress;
-      if (compress > 0.001) {
-        // Shift piston rearward along barrel axis
-        robot.pistonNode.group.position.z += 26 * S * Math.cos(pitchRad) * compress;
-        robot.pistonNode.group.position.y -= 26 * S * Math.sin(pitchRad) * compress;
-      }
-
-      // Open sorting flap Q10 in LOAD pose
-      robot.flapPivot.rotation.x = -0.85 * curLoadFactor * (1 - curExplode);
-
-      // Gentle roller spin in LOAD pose (only on GPU to keep software WebGL crisp & on-demand)
-      if (!isSoftwareGl && curLoadFactor > 0.15 && curExplode < 0.05) {
-        robot.rollerSpinGroup.rotation.x -= dt * 4.5;
-        needsMoreFrames = true;
-      }
-
-      // Contact shadow gently fades as chassis explodes upward/downward
-      mats.contactShadow.opacity = Math.max(0.12, 0.72 * (1 - curExplode * 0.75));
-
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.enableDamping = !isSoftwareGl;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 240;
+      controls.maxDistance = 2800;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.autoRotateSpeed = 0.85;
       controls.update();
-      return needsMoreFrames;
-    }
 
-    function requestRender() {
-      if (disposed) return;
-      if (renderBusy) {
-        renderDirty = true;
-        return;
-      }
-      renderBusy = true;
-      frameId = requestAnimationFrame(() => {
+      const raycaster = new THREE.Raycaster();
+      raycaster.layers.set(1);
+      const pointer = new THREE.Vector2();
+      let pointerDownPos = { x: 0, y: 0 };
+
+      const onPointerDown = (e: PointerEvent) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      };
+      const onPointerUp = (e: PointerEvent) => {
+        const dx = e.clientX - pointerDownPos.x;
+        const dy = e.clientY - pointerDownPos.y;
+        if (dx * dx + dy * dy > 25) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(assembly.interactableMeshes, false);
+        if (hits.length > 0) {
+          const partId = hits[0].object.userData.partId as string | undefined;
+          onSelectPartRef.current(partId ?? null);
+        } else {
+          onSelectPartRef.current(null);
+        }
+      };
+
+      const onPointerMove = (e: PointerEvent) => {
+        if (isSoftwareGl) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(assembly.interactableMeshes, false);
+        renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      };
+
+      renderer.domElement.addEventListener('pointerdown', onPointerDown);
+      renderer.domElement.addEventListener('pointerup', onPointerUp);
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+
+      const onResize = () => {
+        if (!container) return;
+        const w = container.clientWidth || window.innerWidth;
+        const h = container.clientHeight || window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      };
+      const resizeObserver = new ResizeObserver(onResize);
+      resizeObserver.observe(container);
+
+      let curExplode = 0;
+      let curShoulderDeg = 120;
+      let curForearmWorldDeg = 248;
+      let curGripperOpen = 0.2;
+      let curReadingGate = 0;
+      let curDiverterRad = 0;
+      let beltOffset = 0;
+      let handledResetCount = 0;
+      let lastTelemetryPush = 0;
+
+      const tmpVec = new THREE.Vector3();
+      const tmpPos = new THREE.Vector3();
+      const clock = new THREE.Clock();
+      let rafId = 0;
+      let timerId: number | null = null;
+      let disposed = false;
+
+      let lastSelectionKey = '';
+      const rebuildHighlightBoxes = (selId: string | null, hlIds: string[] | null) => {
+        while (highlightGroup.children.length > 0) {
+          const child = highlightGroup.children[0] as THREE.LineSegments;
+          child.geometry.dispose();
+          highlightGroup.remove(child);
+        }
+        const idsToHighlight: { id: string; mat: THREE.LineBasicMaterial }[] = [];
+        if (hlIds && hlIds.length > 0) {
+          for (const id of hlIds) idsToHighlight.push({ id, mat: stepHighlightMat });
+        }
+        if (selId) {
+          idsToHighlight.push({ id: selId, mat: highlightMat });
+        }
+        for (const item of idsToHighlight) {
+          const node = assembly.parts.get(item.id);
+          if (!node) continue;
+          const box = new THREE.Box3().setFromObject(node.group);
+          if (box.isEmpty()) continue;
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const bGeo = new THREE.BoxGeometry(size.x + 4, size.y + 4, size.z + 4);
+          const edges = new THREE.EdgesGeometry(bGeo);
+          bGeo.dispose();
+          const seg = new THREE.LineSegments(edges, item.mat);
+          seg.position.copy(center);
+          seg.renderOrder = 30;
+          highlightGroup.add(seg);
+        }
+      };
+
+      const renderFrame = () => {
         if (disposed) return;
-        renderDirty = false;
-        const now = performance.now();
-        const dt = Math.min((now - lastTime) / 1000, 0.05);
-        lastTime = now;
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const s = stateRef.current;
 
-        const keepGoing = updateSceneState(dt);
+        if (resetTriggerRef.current !== handledResetCount) {
+          handledResetCount = resetTriggerRef.current;
+          if (s.simMode) {
+            camera.position.copy(SIM_CAM_POS);
+            controls.target.copy(SIM_CAM_TARGET);
+          } else {
+            camera.position.copy(DEFAULT_CAM_POS);
+            controls.target.copy(DEFAULT_CAM_TARGET);
+          }
+          controls.update();
+        }
+
+        grid.visible = s.showGrid;
+        assembly.dimensionsGroup.visible = s.showDimensions && !s.simMode;
+        assembly.arenaGroup.visible = s.simMode;
+        assembly.simBallsGroup.visible = s.simMode;
+        assembly.staticDemoBallsGroup.visible = !s.simMode && curExplode < 0.08;
+        controls.autoRotate = s.autoRotate && !isSoftwareGl && !s.simMode;
+
+        const targetMicaMat = s.micaWireframe ? mats.micaWire : mats.mica;
+        for (const m of assembly.micaMeshes) {
+          if (m.material !== targetMicaMat) m.material = targetMicaMat;
+        }
+
+        const targetExplode = s.simMode ? 0 : s.explodePercent / 100;
+        const damp = 1 - Math.exp(-8 * dt);
+        curExplode += (targetExplode - curExplode) * damp;
+
+        // Default target kinematics per Lệnh 02 pose
+        let targetShoulderDeg = 120;
+        let targetForearmWorldDeg = 248;
+        let targetGripperOpen = 0.2;
+        let targetReadingGate = 0;
+        let targetDiverterRad = 0;
+        let flagState: 'holster' | 'carried' | 'planted' = 'holster';
+        let rollerSpeed = 0;
+        let beltSpeed = 0;
+        let wheelSpeed = 0;
+        let tcsActive = false;
+
+        if (!s.simMode) {
+          if (s.pose === 'stowed' || s.pose === 'exploded') {
+            targetShoulderDeg = 120;
+            targetForearmWorldDeg = 248;
+            targetGripperOpen = 0.2;
+            flagState = 'holster';
+          } else if (s.pose === 'flag') {
+            // Exact Lệnh 02 flag pose: rear +140 -> hole -344.5 = 484.5 mm (biên 15.5 mm)!
+            targetShoulderDeg = 16;
+            targetForearmWorldDeg = -34;
+            targetGripperOpen = 0.05; // Closes down to Ø10 on flag pole (F-A4)
+            flagState = 'carried';
+          } else if (s.pose === 'reach_r3') {
+            // Exact Lệnh 02 R3 pose: ball center Z=130, Y=165 ahead of front (470 mm total, biên 30 mm)
+            targetShoulderDeg = 12;
+            targetForearmWorldDeg = -58;
+            targetGripperOpen = 1.0; // 46 mm open preview (≥40 mm PA-a)
+            flagState = 'holster';
+          }
+          if (s.pose !== 'exploded' && curExplode < 0.05) {
+            rollerSpeed = 2.6;
+            beltSpeed = 0.24;
+          }
+        } else {
+          // =================================================================
+          // 180-SECOND MATCH SIMULATION (LỆNH 02 EXACT CAD TiFa HEIGHTS!)
+          // =================================================================
+          if (s.simPlaying) {
+            simTimeRef.current = Math.min(180, simTimeRef.current + dt * s.simSpeed);
+          }
+          const t = simTimeRef.current;
+
+          let phaseLabel = 'Thiết lập (0–10 s)';
+          let activeStepLabel = 'Tư thế cất ≤290 mm (FAQ 40 không tính cờ nạp sẵn), chưa mang bóng';
+          let flagPlanted = false;
+          let trayCount = 0;
+          let beltStoppedByFullTray = false;
+          let r1Count = 0;
+          let r2Count = 0;
+          let r3Count = 0;
+          let fireCount = 0;
+          let diverterDir: 'center' | 'blue_left' | 'orange_right' = 'center';
+
+          if (t < 10) {
+            targetShoulderDeg = 120;
+            targetForearmWorldDeg = 248;
+            targetGripperOpen = 0.2;
+            flagState = 'holster';
+            wheelSpeed = t > 4 ? 1.5 : 0;
+          } else if (t < 30) {
+            phaseLabel = 'Cắm cờ đỉnh núi (10–30 s)';
+            const u = (t - 10) / 20;
+            if (u < 0.25) {
+              activeStepLabel = 'Căn vuông góc chân núi · Kẹp E03 khép Ø10 rút cờ F01';
+              targetShoulderDeg = 94;
+              targetForearmWorldDeg = 218;
+              targetGripperOpen = u < 0.15 ? 0.95 : 0.05;
+              flagState = 'holster';
+            } else if (u < 0.72) {
+              activeStepLabel = 'Vươn 484,5 mm (biên 15,5 mm, s=58 mm) hạ cờ vào lỗ Ø45 sâu 30 mm';
+              const k = (u - 0.25) / 0.47;
+              targetShoulderDeg = 94 - k * 78;
+              targetForearmWorldDeg = -6 - k * 28;
+              targetGripperOpen = 0.05;
+              flagState = 'carried';
+            } else {
+              activeStepLabel = 'Nhả kẹp SG90 — Cờ đứng thẳng trên đỉnh núi (+20đ, không leo P12)';
+              targetShoulderDeg = 64;
+              targetForearmWorldDeg = -18;
+              targetGripperOpen = 1.0;
+              flagState = 'planted';
+              flagPlanted = true;
+            }
+          } else if (t < 150) {
+            flagState = 'planted';
+            flagPlanted = true;
+            const roundIdx = Math.min(3, Math.floor((t - 30) / 30));
+            const roundLocal = t - 30 - roundIdx * 30;
+            phaseLabel = `Lượt ${roundIdx + 1}/4 · 3 bóng (${30 + roundIdx * 30}–${60 + roundIdx * 30} s)`;
+
+            if (roundLocal < 10) {
+              rollerSpeed = 6.5;
+              beltSpeed = 0.65;
+              wheelSpeed = 2.0;
+              const ballSub = roundLocal % 3.33;
+              if (ballSub > 1.7 && ballSub < 2.25) {
+                targetReadingGate = 1;
+                tcsActive = true;
+                activeStepLabel = 'Cửa S5 đóng 90° giữ bóng dừng 0,5 s — TCS3200 đọc tĩnh';
+              } else if (ballSub >= 2.25) {
+                const subIdx = Math.min(2, Math.floor(roundLocal / 3.33));
+                const b = assembly.simBalls[roundIdx * 3 + subIdx];
+                if (b?.color === 'blue') {
+                  targetDiverterRad = THREE.MathUtils.degToRad(45);
+                  diverterDir = 'blue_left';
+                  activeStepLabel = 'Cửa S4 gạt +45° — tách bóng Xanh làn trái (R1/R2/R3)';
+                } else {
+                  targetDiverterRad = THREE.MathUtils.degToRad(-45);
+                  diverterDir = 'orange_right';
+                  activeStepLabel = 'Cửa S4 gạt -45° — tách bóng Cam làn phải (Khu Chữa Cháy)';
+                }
+              } else {
+                activeStepLabel = 'B01 hút + Băng 35° C01 (15 gờ bước 28 mm) nâng liên tục (không dừng giữa chừng)';
+              }
+              trayCount = Math.min(3, Math.floor((roundLocal + 0.5) / 3.3));
+              targetShoulderDeg = 118;
+              targetForearmWorldDeg = 248;
+              targetGripperOpen = 0.85;
+            } else if (roundLocal < 12) {
+              trayCount = 3;
+              beltStoppedByFullTray = true;
+              rollerSpeed = 0;
+              beltSpeed = 0;
+              activeStepLabel = 'KHAY D01 ĐẦY 3/3 (cữ cơ khí) — DỪNG băng M4 chống dồn bóng';
+              targetShoulderDeg = 116;
+              targetForearmWorldDeg = 246;
+              targetGripperOpen = 0.95;
+            } else {
+              const placeLocal = roundLocal - 12;
+              const subIdx = Math.min(2, Math.floor(placeLocal / 6));
+              const subU = (placeLocal - subIdx * 6) / 6;
+              const activeBall = assembly.simBalls[roundIdx * 3 + subIdx];
+              trayCount = Math.max(0, 3 - subIdx - (subU > 0.25 ? 1 : 0));
+              rollerSpeed = 0;
+              beltSpeed = 0;
+
+              if (subU < 0.28) {
+                activeStepLabel = `Tay 2 bậc gắp bóng #${roundIdx * 3 + subIdx + 1} (mở 46 mm tự khóa) tại khay D01`;
+                targetShoulderDeg = 116;
+                targetForearmWorldDeg = 250;
+                targetGripperOpen = subU < 0.16 ? 1.0 : 0.12;
+              } else if (subU < 0.76) {
+                if (activeBall.targetZone === 'R3') {
+                  activeStepLabel = 'Đặt sát đáy rãnh R3 (tâm Z=130, thả ≤20,8 mm · tầm 470 mm · +15đ)';
+                  targetShoulderDeg = 12;
+                  targetForearmWorldDeg = -58;
+                } else if (activeBall.targetZone === 'R2') {
+                  activeStepLabel = 'Đặt sát đáy rãnh R2 (tâm Z=100, thả ≤20,8 mm · +10đ)';
+                  targetShoulderDeg = 26;
+                  targetForearmWorldDeg = -74;
+                } else if (activeBall.targetZone === 'R1') {
+                  activeStepLabel = 'Đặt sát đáy rãnh R1 (tâm Z=25, thả ≤13,8 mm · tránh tầng 40 · +5đ)';
+                  targetShoulderDeg = 22;
+                  targetForearmWorldDeg = -96;
+                } else {
+                  activeStepLabel = 'Đặt nhẹ bóng Cam vào Khu Chữa Cháy (+5đ · không hư bóng)';
+                  targetShoulderDeg = 55;
+                  targetForearmWorldDeg = -78;
+                }
+                targetGripperOpen = 0.12;
+              } else {
+                activeStepLabel = `Mở kẹp 46 mm đặt gọn bóng vào ${activeBall.targetZone === 'fire' ? 'Khu Chữa Cháy' : activeBall.targetZone}`;
+                targetShoulderDeg = activeBall.targetZone === 'R3' ? 24 : 52;
+                targetForearmWorldDeg = -42;
+                targetGripperOpen = 1.0;
+              }
+            }
+          } else {
+            flagState = 'planted';
+            flagPlanted = true;
+            phaseLabel = 'Dự phòng & Hoàn tất (150–180 s)';
+            activeStepLabel = 'Thu tay ≤290 mm · Đạt 110đ robot (Cờ 20đ + 12 bóng đặt sát đáy 90đ)';
+            targetShoulderDeg = 120;
+            targetForearmWorldDeg = 248;
+            targetGripperOpen = 0.2;
+          }
+
+          const beltWorldOrigin = assembly.parts.get('C01')!.basePos;
+          const slotOffsets: Record<'fire' | 'R1' | 'R2' | 'R3', number> = {
+            fire: 0,
+            R1: 0,
+            R2: 0,
+            R3: 0,
+          };
+
+          const r1Z = -140 - TRENCH_SPECS.R1.frontDistMm;
+          const r2Z = -140 - TRENCH_SPECS.R2.frontDistMm;
+          const r3Z = -140 - TRENCH_SPECS.R3.frontDistMm;
+
+          assembly.simBalls.forEach((b, idx) => {
+            const roundIdx = Math.floor(idx / 3);
+            const subIdx = idx % 3;
+            const roundStart = 30 + roundIdx * 30;
+            const intakeStart = roundStart + subIdx * 3.1;
+            const beltEnd = intakeStart + 2.8;
+            const placeStart = roundStart + 12 + subIdx * 6;
+            const placeRelease = placeStart + 4.5;
+
+            const kSlot = slotOffsets[b.targetZone]++;
+
+            if (t < intakeStart) {
+              const col = (idx % 4) - 1.5;
+              const row = Math.floor(idx / 4);
+              b.mesh.position.set(col * 46, 20, -160 - row * 16);
+            } else if (t < beltEnd) {
+              const u = THREE.MathUtils.clamp((t - intakeStart) / (beltEnd - intakeStart), 0, 1);
+              sampleBeltPositionLocal(u, tmpPos);
+              b.mesh.position.set(
+                beltWorldOrigin.x + tmpPos.x,
+                beltWorldOrigin.y + tmpPos.y + 20,
+                beltWorldOrigin.z + tmpPos.z
+              );
+            } else if (t < placeStart + 1.5) {
+              const laneX = b.color === 'blue' ? -34 : 34;
+              const laneZ = 34 + subIdx * 38;
+              b.mesh.position.set(laneX, 302, laneZ);
+            } else if (t < placeRelease) {
+              const rad1 = THREE.MathUtils.degToRad(curShoulderDeg);
+              const rad2 = THREE.MathUtils.degToRad(curForearmWorldDeg);
+              const tipY = SHOULDER_THREE.y + ARM_L1_MM * Math.sin(rad1) + (ARM_L2_MM + 34) * Math.sin(rad2);
+              const tipZ = SHOULDER_THREE.z - ARM_L1_MM * Math.cos(rad1) - (ARM_L2_MM + 34) * Math.cos(rad2);
+              const tipX = b.targetZone === 'fire' ? 95 * Math.min(1, (t - (placeStart + 1.5)) / 1.5) : 0;
+              b.mesh.position.set(tipX, tipY, tipZ);
+            } else {
+              // Exact CAD TiFa ball centers: R1 = 25, R2 = 100, R3 = 130!
+              if (b.targetZone === 'R1') {
+                r1Count += 1;
+                b.mesh.position.set(-90 + kSlot * 60, TRENCH_SPECS.R1.ballCenterZ, r1Z);
+              } else if (b.targetZone === 'R2') {
+                r2Count += 1;
+                b.mesh.position.set(-45 + kSlot * 90, TRENCH_SPECS.R2.ballCenterZ, r2Z);
+              } else if (b.targetZone === 'R3') {
+                r3Count += 1;
+                b.mesh.position.set(-45 + kSlot * 90, TRENCH_SPECS.R3.ballCenterZ, r3Z);
+              } else {
+                fireCount += 1;
+                const fx = 175 + (kSlot % 2) * 58;
+                const fz = -175 - Math.floor(kSlot / 2) * 58;
+                b.mesh.position.set(fx, 20, fz);
+              }
+            }
+          });
+
+          const ballsScored = r1Count + r2Count + r3Count + fireCount;
+          const score =
+            (flagPlanted ? TRENCH_SPECS.PEAK.score : 0) +
+            r1Count * ZONE_SCORE.R1 +
+            r2Count * ZONE_SCORE.R2 +
+            r3Count * ZONE_SCORE.R3 +
+            fireCount * ZONE_SCORE.fire;
+
+          const nowMs = performance.now();
+          if (onSimTelemetryRef.current && nowMs - lastTelemetryPush > 100) {
+            lastTelemetryPush = nowMs;
+            onSimTelemetryRef.current({
+              timeSec: t,
+              phaseLabel,
+              activeStepLabel,
+              score,
+              flagPlanted,
+              ballsScored,
+              r1Count,
+              r2Count,
+              r3Count,
+              fireCount,
+              trayCount,
+              beltStoppedByFullTray,
+              readingGateClosed: targetReadingGate > 0.5,
+              diverterDir,
+            });
+          }
+        }
+
+        curShoulderDeg += (targetShoulderDeg - curShoulderDeg) * damp;
+        curForearmWorldDeg += (targetForearmWorldDeg - curForearmWorldDeg) * damp;
+        curGripperOpen += (targetGripperOpen - curGripperOpen) * damp;
+        curReadingGate += (targetReadingGate - curReadingGate) * damp;
+        curDiverterRad += (targetDiverterRad - curDiverterRad) * damp;
+
+        assembly.rollerSpinGroup.rotation.x += rollerSpeed * dt;
+        assembly.leftWheelSpin.rotation.x -= wheelSpeed * dt;
+        assembly.rightWheelSpin.rotation.x -= wheelSpeed * dt;
+
+        beltOffset = (beltOffset + beltSpeed * dt) % 1;
+        for (const cleat of assembly.beltCleats) {
+          const p = (cleat.phase + beltOffset) % 1;
+          sampleBeltPositionLocal(p, tmpPos);
+          cleat.mesh.position.set(tmpPos.x, tmpPos.y + 4, tmpPos.z);
+        }
+
+        assembly.readingGatePivot.rotation.y = curReadingGate * (Math.PI / 2);
+        assembly.diverterPivot.rotation.y = curDiverterRad;
+        const ledMat = tcsActive ? mats.ledActive : mats.ledWhite;
+        for (const led of assembly.tcsLedMeshes) {
+          if (led.material !== ledMat) led.material = ledMat;
+        }
+
+        // Gripper fingers: closes to Ø10 mm (x=±6) up to 46 mm open (x=±24)
+        assembly.gripperLeftFinger.position.x = -(6 + curGripperOpen * 18);
+        assembly.gripperRightFinger.position.x = 6 + curGripperOpen * 18;
+
+        assembly.parts.forEach((node) => {
+          tmpVec.copy(node.basePos).addScaledVector(node.explodeVec, curExplode);
+          node.group.position.copy(tmpVec);
+          node.group.rotation.set(0, 0, 0);
+        });
+
+        // 2-DOF forward kinematics for E01, E02, E03
+        const rad1 = THREE.MathUtils.degToRad(curShoulderDeg);
+        const rad2 = THREE.MathUtils.degToRad(curForearmWorldDeg);
+        const elbowPos = new THREE.Vector3(
+          SHOULDER_THREE.x,
+          SHOULDER_THREE.y + ARM_L1_MM * Math.sin(rad1),
+          SHOULDER_THREE.z - ARM_L1_MM * Math.cos(rad1)
+        );
+        const wristPos = new THREE.Vector3(
+          elbowPos.x,
+          elbowPos.y + ARM_L2_MM * Math.sin(rad2),
+          elbowPos.z - ARM_L2_MM * Math.cos(rad2)
+        );
+
+        const blend = THREE.MathUtils.clamp(curExplode * 2.2, 0, 1);
+
+        assembly.armUpperNode.group.position.lerpVectors(
+          SHOULDER_THREE,
+          tmpVec
+            .copy(assembly.armUpperNode.basePos)
+            .addScaledVector(assembly.armUpperNode.explodeVec, curExplode),
+          blend
+        );
+        assembly.armUpperNode.group.rotation.x = rad1 * (1 - blend);
+
+        assembly.armForearmNode.group.position.lerpVectors(
+          elbowPos,
+          tmpVec
+            .copy(assembly.armForearmNode.basePos)
+            .addScaledVector(assembly.armForearmNode.explodeVec, curExplode),
+          blend
+        );
+        assembly.armForearmNode.group.rotation.x = rad2 * (1 - blend);
+
+        assembly.armGripperNode.group.position.lerpVectors(
+          wristPos,
+          tmpVec
+            .copy(assembly.armGripperNode.basePos)
+            .addScaledVector(assembly.armGripperNode.explodeVec, curExplode),
+          blend
+        );
+        assembly.armGripperNode.group.rotation.x = rad2 * (1 - blend);
+
+        // Competition flag positioning (holster vs carried at 484.5 mm vs planted in Ø45 peak hole at -344.5)
+        if (curExplode < 0.05) {
+          if (flagState === 'carried') {
+            const flagHoldY = wristPos.y + 30 * Math.sin(rad2);
+            const flagHoldZ = wristPos.z - 30 * Math.cos(rad2);
+            assembly.flagNode.group.position.set(0, flagHoldY, flagHoldZ);
+            assembly.flagNode.group.rotation.set(0, 0, 0);
+          } else if (flagState === 'planted') {
+            // Base sits 30 mm inside hole (Z=130..160), pole center at y = 258
+            assembly.flagNode.group.position.set(0, 258, PEAK_HOLE_Z_THREE);
+            assembly.flagNode.group.rotation.set(0, 0, 0);
+          }
+        }
+
+        const selKey = `${s.selectedPartId ?? ''}|${(s.highlightedPartIds ?? []).join(',')}|${Math.round(curExplode * 50)}|${Math.round(curShoulderDeg)}`;
+        if (selKey !== lastSelectionKey) {
+          lastSelectionKey = selKey;
+          rebuildHighlightBoxes(s.selectedPartId, s.highlightedPartIds);
+        }
+
+        controls.update();
         renderer.render(scene, camera);
 
-        const done = () => {
-          renderBusy = false;
-          if (disposed) return;
-          if (renderDirty || keepGoing) {
-            requestRender();
-          }
-        };
-        if (isSoftwareGl) afterDraw(done);
-        else done();
-      });
-    }
+        if (isSoftwareGl) {
+          timerId = window.setTimeout(() => {
+            rafId = requestAnimationFrame(renderFrame);
+          }, 34);
+        } else {
+          rafId = requestAnimationFrame(renderFrame);
+        }
+      };
 
-    requestRenderFnRef.current = requestRender;
-    requestRender();
+      rafId = requestAnimationFrame(renderFrame);
 
-    // Responsive resize observer
-    const onResize = () => {
-      if (!container || disposed) return;
-      const w = container.clientWidth;
-      const h = Math.max(container.clientHeight, 1);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      requestRender();
-    };
-    const resizeObserver = new ResizeObserver(onResize);
-    resizeObserver.observe(container);
+      return () => {
+        disposed = true;
+        cancelAnimationFrame(rafId);
+        if (timerId !== null) clearTimeout(timerId);
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+        resizeObserver.disconnect();
+        renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+        renderer.domElement.removeEventListener('pointerup', onPointerUp);
+        renderer.domElement.removeEventListener('pointermove', onPointerMove);
+        controls.dispose();
+        assembly.dispose();
+        mats.dispose();
+        floorGeo.dispose();
+        floorMat.dispose();
+        shadowPlaneGeo.dispose();
+        highlightMat.dispose();
+        stepHighlightMat.dispose();
+        while (highlightGroup.children.length > 0) {
+          const c = highlightGroup.children[0] as THREE.LineSegments;
+          c.geometry.dispose();
+          highlightGroup.remove(c);
+        }
+        envRT.dispose();
+        renderer.dispose();
+        if (renderer.domElement.parentNode === container) {
+          container.removeChild(renderer.domElement);
+        }
+        assemblyRef.current = null;
+        rendererRef.current = null;
+      };
+    }, []);
 
-    return () => {
-      disposed = true;
-      requestRenderFnRef.current = null;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
-      resizeObserver.disconnect();
-      controls.removeEventListener('start', onControlStart);
-      controls.removeEventListener('change', onControlChange);
-      controls.dispose();
-
-      renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
-
-      for (const cloned of activeCloneMaterials.values()) {
-        if (Array.isArray(cloned)) cloned.forEach((m) => m.dispose());
-        else cloned.dispose();
-      }
-      robot.dispose();
-      mats.dispose();
-      floorGeo.dispose();
-      floorMat.dispose();
-      contactGeo.dispose();
-      gridHelper.geometry.dispose();
-      gridMat.dispose();
-      envRT.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
-    };
-  }, []);
-
-  const hoveredSpec = tooltip ? PARTS_BY_ID[tooltip.partId] : null;
-
-  return (
-    <div className="relative w-full h-full">
-      {/* Dedicated isolated WebGL canvas container */}
+    return (
       <div
-        ref={mountRef}
-        className="w-full h-full cursor-grab active:cursor-grabbing"
-        aria-label="Khung mô hình 3D Robot ThingBot FANROC"
+        ref={containerRef}
+        className="fixed inset-0 h-full w-full select-none overflow-hidden bg-[#eef1f5]"
+        aria-label="Khung nhìn mô hình 3D Bot 1 Mẫu A Vòng 2"
       />
-
-      {/* WebGL fallback banner */}
-      {webglError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#eef1f5] p-6 z-20">
-          <div className="max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900">
-              Không thể khởi tạo khung hình 3D
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">{webglError}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Single-line hover tooltip (strict §6 rule: "P01 · Đế gầm") */}
-      {tooltip && hoveredSpec && (
-        <div
-          className="pointer-events-none fixed z-30 rounded-md border border-slate-300/90 bg-[#0f172a]/92 px-2.5 py-1 text-xs font-medium text-white shadow-sm whitespace-nowrap"
-          style={{
-            left: Math.min(tooltip.x + 14, window.innerWidth - 240),
-            top: Math.max(tooltip.y - 32, 12),
-          }}
-        >
-          <span className="font-mono text-sky-300">{hoveredSpec.code}</span>
-          <span className="mx-1.5 text-slate-400">·</span>
-          <span>{hoveredSpec.name}</span>
-        </div>
-      )}
-    </div>
-  );
-}
+    );
+  }
+);

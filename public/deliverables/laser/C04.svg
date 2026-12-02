@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 358" width="340mm" height="358mm">
+  <rect x="0" y="0" width="340" height="358" fill="#ffffff" />
+  <text x="60" y="20" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#0f172a">C04 [CHỐT] — Thành dẫn hướng băng nghiêng 35° (×2) (Mica trong 5 mm)</text>
+  <text x="60" y="34" font-family="monospace" font-size="7.2" fill="#475569">Kích thước: 235 × 220 × 5 mm · Dung sai: ±0,5 mm · Gốc (0,0) góc trước-dưới thành băng; cắt 2 tấm trái/phải</text>
+  
+
+  <rect x="60" y="56" width="235" height="220"
+    fill="#e0f2fe" fill-opacity="0.58" stroke="#0f172a" stroke-width="1.2" />
+
+  
+  
+      <circle cx="85" cy="252" r="3.1" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="82" y1="252" x2="88" y2="252" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="85" y1="249" x2="85" y2="255" stroke="#0284c7" stroke-width="0.4" />
+      <text x="90.6" y="250.5" font-size="5.2" fill="#0f172a" font-family="monospace">Puli chân (C03) (25,24) Ø6.2</text>
+      <circle cx="265" cy="138" r="4" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="262" y1="138" x2="268" y2="138" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="265" y1="135" x2="265" y2="141" stroke="#0284c7" stroke-width="0.4" />
+      <text x="271.5" y="136.5" font-size="5.2" fill="#0f172a" font-family="monospace">Puli dẫn M4 (C03) (205,138) Ø8</text>
+      <circle cx="135" cy="74" r="3.1" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="132" y1="74" x2="138" y2="74" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="135" y1="71" x2="135" y2="77" stroke="#0284c7" stroke-width="0.4" />
+      <text x="140.6" y="72.5" font-size="5.2" fill="#0f172a" font-family="monospace">Puli đỉnh (C03) (75,202) Ø6.2</text>
+      <circle cx="95" cy="266" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="92" y1="266" x2="98" y2="266" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="95" y1="263" x2="95" y2="269" stroke="#0284c7" stroke-width="0.4" />
+      <text x="99.1" y="264.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-1 (35,10) Ø3.2</text>
+      <circle cx="255" cy="266" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="252" y1="266" x2="258" y2="266" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="255" y1="263" x2="255" y2="269" stroke="#0284c7" stroke-width="0.4" />
+      <text x="259.1" y="264.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-2 (195,10) Ø3.2</text>
+      <circle cx="200" cy="68" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="197" y1="68" x2="203" y2="68" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="200" y1="65" x2="200" y2="71" stroke="#0284c7" stroke-width="0.4" />
+      <text x="204.1" y="66.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-3 (140,208) Ø3.2</text>
+
+  <circle cx="60" cy="276" r="3" fill="#dc2626" />
+  <text x="56" y="288" font-family="monospace" font-size="7" fill="#dc2626" text-anchor="end">(0,0)</text>
+
+  <line x1="60" y1="298" x2="295" y2="298" stroke="#0f172a" stroke-width="0.8" />
+  <text x="177.5" y="308" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle">235 mm</text>
+
+  <line x1="38" y1="276" x2="38" y2="56" stroke="#0f172a" stroke-width="0.8" />
+  <text x="32" y="166" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle" transform="rotate(-90 32 166)">220 mm</text>
+
+  <text x="60" y="340" font-family="sans-serif" font-size="6.8" fill="#334155">Lắp ráp: Cao trên mặt băng 45 mm (≥Ø40), khe mép băng 1,5 mm (≤2 mm); bắt vào A01 & D01.</text>
+</svg>

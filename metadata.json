@@ -1,6 +1,6 @@
 {
-  "name": "ThingBot FANROC 3D Studio",
-  "description": "Mô hình CAD 3D tương tác, phân rã và lắp ráp robot FANROC Maker Hút – Súng chuẩn kỹ thuật mm với trợ lý phân tích thiết kế Gemini.",
+  "name": "Bot 1 — ThingBot 01 · Mẫu A (Băng nghiêng 35° + Tay 2 bậc)",
+  "description": "Mô hình CAD 3D tương tác (1 unit = 1 mm), phân rã từng mảnh, mô phỏng thi đấu 180 s và hồ sơ chế tạo (DXF/SVG, STL, BOM, kiểm tra R01) cho Robot FANROC Bot 1 — Mẫu A.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

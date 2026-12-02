@@ -1,49 +1,95 @@
-import { useState, useEffect, useRef } from 'react';
-import { X, Send, Sparkles, Brain, Zap, Loader2 } from 'lucide-react';
-import { PARTS_BY_ID } from '../data/robotSpec';
+import { useEffect, useRef, useState } from 'react';
+import { Bot, Send, Sparkles, X, Zap } from 'lucide-react';
+import type { RobotPartSpec } from '../data/robotSpec';
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  text: string;
+}
 
 interface EngineerAssistantProps {
   open: boolean;
-  selectedPartId: string | null;
+  onClose: () => void;
+  contextPart: RobotPartSpec | null;
   pendingPrompt: string | null;
   onClearPendingPrompt: () => void;
-  onClose: () => void;
-}
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  meta?: string;
 }
 
 const QUICK_PROMPTS = [
-  'Kiểm tra tổng hợp 12 lỗi P0 đã sửa và các hạng mục cần đo thực tế trước khi cắt laser V2.',
-  'Tính năng lượng lò xo R10 (k=0,4 N/mm) khi nén 40 mm vs 80 mm và gợi ý góc bắn rãnh núi.',
-  'Kiểm tra luật R01 (300×300×850 mm) ở trạng thái xuất phát và khi tay cờ Q11 vươn 200 mm.',
+  'Giải thích vì sao Lệnh 02 siết vai s = 55–60,8 mm và tư thế cắm cờ 484,5 mm (biên 15,5 mm)',
+  'Liệt kê 11 mảnh CHƯA ĐO và các phép đo §4 (V-29, V-1, V-3, V-9, M-m, T7) cần làm trước khi cắt',
+  'Kiểm tra cân khối lượng tay ≤0,25 kg và quy trình đặt bóng sát đáy rãnh R1/R2/R3 (25/100/130 mm)',
 ];
 
 export function EngineerAssistant({
   open,
-  selectedPartId,
+  onClose,
+  contextPart,
   pendingPrompt,
   onClearPendingPrompt,
-  onClose,
 }: EngineerAssistantProps) {
-  const [mode, setMode] = useState<'deep' | 'fast'>('deep');
-  const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
-      id: 'welcome',
       role: 'assistant',
-      content:
-        'Xin chào. Tôi nắm toàn bộ đặc tả CAD 3D của robot ThingBot FANROC "Maker Hút – Súng" (tọa độ mm, bảng phân rã §5, 12 lỗi P0 đã sửa và 7 thông số chờ đo V2). Bạn cần phân tích chi tiết, kiểm tra va chạm hay tính quỹ đạo bắn?',
+      text: 'Xin chào! Tôi là Kỹ sư cơ khí cho Bot 1 "ThingBot 01" — Mẫu A (Lệnh 02 Vòng 2 · 23 mảnh: 12 CHỐT + 11 CHƯA ĐO tham số · vai s=58 mm · cắm cờ 484,5 mm · 15 gờ bước 28 mm). Bạn muốn kiểm tra chi tiết nào?',
     },
   ]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<'deep' | 'fast'>('deep');
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sendMessage = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || loading) return;
+
+    setMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
+    setInput('');
+    setLoading(true);
+
+    try {
+      const res = await fetch('/api/engineer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: trimmed,
+          mode,
+          partContext: contextPart
+            ? {
+                code: contextPart.code,
+                name: contextPart.name,
+                material: contextPart.material,
+                dimensionsMm: contextPart.dimensionsMm,
+                notes: contextPart.notes,
+              }
+            : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessages((prev) => [
+          ...prev,
+          { role: 'assistant', text: data.error || 'Không thể kết nối máy chủ phân tích kỹ thuật.' },
+        ]);
+      } else {
+        setMessages((prev) => [...prev, { role: 'assistant', text: data.answer }]);
+      }
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: 'Lỗi mạng khi gọi trợ lý kỹ thuật. Vui lòng thử lại.' },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (open && pendingPrompt) {
+      void sendMessage(pendingPrompt);
+      onClearPendingPrompt();
+    }
+  }, [open, pendingPrompt]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -51,216 +97,115 @@ export function EngineerAssistant({
     }
   }, [messages, loading]);
 
-  async function sendQuestion(text: string) {
-    const trimmed = text.trim();
-    if (!trimmed || loading) return;
-
-    setError(null);
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      content: trimmed,
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
-    setLoading(true);
-
-    try {
-      const selectedPart = selectedPartId ? PARTS_BY_ID[selectedPartId] : null;
-      const res = await fetch('/api/engineer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question: trimmed,
-          selectedPart,
-          mode,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || 'Không thể kết nối máy chủ phân tích kỹ thuật.');
-      }
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          content: data.answer,
-          meta:
-            data.thinkingMode === 'HIGH'
-              ? 'Phân tích chuyên sâu · Thinking HIGH'
-              : 'Tra cứu nhanh',
-        },
-      ]);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Đã xảy ra lỗi không xác định.';
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    if (open && pendingPrompt) {
-      const promptToSend = pendingPrompt;
-      onClearPendingPrompt();
-      void sendQuestion(promptToSend);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, pendingPrompt]);
-
   if (!open) return null;
 
-  const activePart = selectedPartId ? PARTS_BY_ID[selectedPartId] : null;
-
   return (
-    <aside
-      aria-label="Trợ lý Kỹ sư AI ThingBot"
-      className="fixed top-16 right-4 z-30 flex w-[390px] max-w-[calc(100vw-2rem)] h-[calc(100vh-11rem)] flex-col rounded-xl border border-slate-200 bg-white shadow-xl text-slate-900"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Sparkles className="h-4 w-4 text-sky-600 shrink-0" />
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-900 truncate">
-              Kỹ sư Thiết kế AI
-            </h2>
-            <p className="text-xs text-slate-500 truncate">
-              Đối chiếu đặc tả CAD & luật FANROC R01
-            </p>
+    <aside className="fixed right-4 top-16 bottom-24 z-40 flex w-96 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Bot className="h-4 w-4 text-slate-800" />
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Kỹ sư AI · Bot 1 Mẫu A</h2>
+            <p className="text-[11px] text-slate-500">Hỏi đáp thiết kế cơ khí & luật V4</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng trợ lý kỹ sư"
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          aria-label="Đóng Kỹ sư AI"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Reasoning mode segmented selector */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2">
-        <span className="text-xs text-slate-500">Chế độ suy luận</span>
-        <div className="flex items-center gap-1 rounded-lg bg-slate-200/75 p-0.5">
+      {/* Reasoning mode selector */}
+      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs">
+        <span className="text-slate-500">Chế độ phân tích:</span>
+        <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
           <button
             type="button"
             onClick={() => setMode('deep')}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              mode === 'deep'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+            className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+              mode === 'deep' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Brain className="h-3.5 w-3.5 text-sky-600" />
-            Tư duy sâu
+            <Sparkles className="h-3 w-3" />
+            Chuyên sâu
           </button>
           <button
             type="button"
             onClick={() => setMode('fast')}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              mode === 'fast'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+            className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+              mode === 'fast' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Zap className="h-3.5 w-3.5 text-amber-500" />
+            <Zap className="h-3 w-3" />
             Nhanh
           </button>
         </div>
       </div>
 
-      {/* Selected part context bar */}
-      {activePart && (
-        <div className="border-b border-slate-100 bg-sky-50/75 px-4 py-2 text-xs text-slate-700 flex items-center justify-between gap-2">
-          <span className="truncate">
-            Ngữ cảnh chi tiết: <strong className="font-mono">{activePart.code}</strong> ·{' '}
-            {activePart.name}
-          </span>
-        </div>
-      )}
-
-      {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3.5 select-text">
-        {messages.map((m) => (
+      {/* Chat messages */}
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-xs">
+        {messages.map((m, idx) => (
           <div
-            key={m.id}
-            className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+            key={idx}
+            className={`rounded-lg px-3 py-2.5 leading-relaxed whitespace-pre-wrap ${
+              m.role === 'user'
+                ? 'ml-8 bg-slate-900 text-white'
+                : 'mr-4 border border-slate-200 bg-slate-50 text-slate-800'
+            }`}
           >
-            <div
-              className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
-                m.role === 'user'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-800 border border-slate-200/70'
-              }`}
-            >
-              {m.content}
-            </div>
-            {m.meta && (
-              <span className="mt-1 px-1 text-[11px] text-slate-400">{m.meta}</span>
-            )}
+            {m.text}
           </div>
         ))}
-
         {loading && (
-          <div className="flex items-center gap-2 rounded-xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 text-xs text-slate-600">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
-            <span>
-              {mode === 'deep'
-                ? 'Đang phân tích kỹ thuật chuyên sâu...'
-                : 'Đang tra cứu thông số...'}
-            </span>
+          <div className="mr-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500">
+            Đang tính toán thông số kỹ thuật Mẫu A...
           </div>
         )}
+      </div>
 
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {error}
-          </div>
-        )}
-
-        {/* Quick prompts on initial view */}
-        {messages.length === 1 && !loading && (
-          <div className="pt-2 space-y-2">
-            <div className="text-[11px] font-medium text-slate-400">Gợi ý phân tích</div>
-            {QUICK_PROMPTS.map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => void sendQuestion(q)}
-                className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
+      {/* Quick prompts */}
+      <div className="border-t border-slate-100 px-3 py-2">
+        <div className="flex flex-col gap-1">
+          {QUICK_PROMPTS.map((qp) => (
+            <button
+              key={qp}
+              type="button"
+              onClick={() => void sendMessage(qp)}
+              disabled={loading}
+              className="truncate rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-left text-[11px] text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            >
+              {qp}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Input form */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void sendQuestion(input);
+          void sendMessage(input);
         }}
-        className="flex items-center gap-2 border-t border-slate-100 p-3"
+        className="flex items-center gap-2 border-t border-slate-200 p-3"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Hỏi về dung sai, va chạm, góc bắn, P0..."
-          className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+          placeholder="Nhập câu hỏi về Bot 1 Mẫu A..."
+          className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
+          className="rounded-lg bg-slate-900 p-2 text-white hover:bg-slate-800 disabled:opacity-40"
           aria-label="Gửi câu hỏi"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer shrink-0"
         >
-          <Send className="h-3.5 w-3.5" />
+          <Send className="h-4 w-4" />
         </button>
       </form>
     </aside>

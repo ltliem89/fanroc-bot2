@@ -1,10 +1,10 @@
-import { X, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
-import { ASSEMBLY_STEPS } from '../data/robotSpec';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Wrench, X } from 'lucide-react';
+import { ASSEMBLY_STEPS, PARTS_BY_ID } from '../data/robotSpec';
 
 interface AssemblyGuideDrawerProps {
   open: boolean;
-  activeStep: number | null;
-  onSelectStep: (step: number | null) => void;
+  activeStep: number;
+  onSelectStep: (step: number) => void;
   onClose: () => void;
 }
 
@@ -16,102 +16,119 @@ export function AssemblyGuideDrawer({
 }: AssemblyGuideDrawerProps) {
   if (!open) return null;
 
-  const current = activeStep ?? 12;
-  const currentSpec = ASSEMBLY_STEPS[current - 1];
+  const current = ASSEMBLY_STEPS.find((s) => s.step === activeStep) ?? ASSEMBLY_STEPS[0];
 
   return (
-    <aside
-      aria-label="Trình tự lắp ráp 12 bước"
-      className="fixed top-16 left-4 z-20 flex w-[350px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-11rem)] flex-col rounded-xl border border-slate-200 bg-white/96 shadow-lg text-slate-900"
-    >
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+    <aside className="fixed left-4 top-16 bottom-24 z-30 flex w-88 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-slate-200 bg-white shadow-lg">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">Trình tự lắp ráp chuẩn</h2>
-          <p className="text-xs text-slate-500">
-            Bước {current} / 12 · Nhấn từng bước để xem mô hình lắp ghép
-          </p>
+          <h2 className="text-sm font-bold text-slate-900">Trình tự lắp ráp (§3.4 · 12 bước)</h2>
+          <p className="text-xs text-slate-500">Khung → Truyền động → Băng → Khay → Tay → Cờ</p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng trình tự lắp ráp"
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+          className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          aria-label="Đóng hướng dẫn lắp ráp"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Active step quick playback controls */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/90 px-4 py-2.5">
-        <button
-          type="button"
-          onClick={() => onSelectStep(Math.max(1, current - 1))}
-          disabled={current <= 1}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer whitespace-nowrap"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Bước trước
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectStep(null)}
-          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer whitespace-nowrap"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Hiện đủ 12 bước
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectStep(Math.min(12, current + 1))}
-          disabled={current >= 12}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer whitespace-nowrap"
-        >
-          Bước tiếp
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      {/* Highlighted inspection checklist for current step */}
-      {currentSpec && (
-        <div className="border-b border-slate-100 bg-sky-50/70 px-5 py-3 text-xs">
-          <div className="font-semibold text-slate-900">
-            Bước {currentSpec.step}: {currentSpec.title}
-          </div>
-          <div className="mt-1.5 text-slate-600">
-            <span className="font-medium text-slate-700">Dụng cụ:</span> {currentSpec.tool}
-          </div>
-          <div className="mt-1 text-slate-600">
-            <span className="font-medium text-slate-700">Kiểm tra:</span> {currentSpec.check}
+      <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-xs font-semibold text-orange-700">
+            BƯỚC {current.step}/{ASSEMBLY_STEPS.length} · {current.stage}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={current.step <= 1}
+              onClick={() => onSelectStep(Math.max(1, current.step - 1))}
+              className="rounded border border-slate-200 bg-white p-1 text-slate-700 disabled:opacity-40 hover:bg-slate-100"
+              aria-label="Bước trước"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={current.step >= ASSEMBLY_STEPS.length}
+              onClick={() => onSelectStep(Math.min(ASSEMBLY_STEPS.length, current.step + 1))}
+              className="rounded border border-slate-200 bg-white p-1 text-slate-700 disabled:opacity-40 hover:bg-slate-100"
+              aria-label="Bước tiếp"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
-      )}
+        <h3 className="mt-1 text-xs font-bold text-slate-900 leading-snug">{current.title}</h3>
+        <div className="mt-2 space-y-1.5 text-xs text-slate-600">
+          <p className="flex items-start gap-1.5">
+            <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <span>
+              <strong className="text-slate-800">Ốc & dụng cụ:</strong> {current.fasteners} ·{' '}
+              {current.tool}
+            </span>
+          </p>
+          <p className="flex items-start gap-1.5">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+            <span>
+              <strong className="text-slate-800">Kiểm tra:</strong> {current.check}
+            </span>
+          </p>
+          <p className="flex items-start gap-1.5 rounded bg-amber-50 p-1.5 text-[11px] text-amber-900">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+            <span>
+              <strong>Lưu ý kẹt/đo:</strong> {current.jamWarning}
+            </span>
+          </p>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-200 pt-2">
+          {current.partIds.map((id) => {
+            const p = PARTS_BY_ID[id];
+            return (
+              <span
+                key={id}
+                className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700"
+              >
+                {p ? `${p.code} [${p.status}]` : id}
+              </span>
+            );
+          })}
+        </div>
+      </div>
 
-      {/* Scrollable 12-step list */}
-      <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-2 py-1.5">
-        {ASSEMBLY_STEPS.map((item) => {
-          const isCurrent = activeStep === item.step;
-          const isInstalled = activeStep === null || item.step <= activeStep;
+      <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+        {ASSEMBLY_STEPS.map((s) => {
+          const active = s.step === current.step;
           return (
             <button
-              key={item.step}
+              key={s.step}
               type="button"
-              onClick={() => onSelectStep(item.step)}
-              className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left text-xs transition-colors cursor-pointer ${
-                isCurrent
-                  ? 'bg-slate-900 text-white'
-                  : isInstalled
-                  ? 'text-slate-800 hover:bg-slate-100'
-                  : 'text-slate-400 hover:bg-slate-50'
+              onClick={() => onSelectStep(s.step)}
+              className={`flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors ${
+                active ? 'bg-orange-50' : 'hover:bg-slate-50'
               }`}
             >
               <span
-                className={`mt-0.5 font-mono tabular-nums font-semibold ${
-                  isCurrent ? 'text-sky-300' : 'text-slate-400'
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold ${
+                  active ? 'bg-orange-600 text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
-                {String(item.step).padStart(2, '0')}
+                {s.step}
               </span>
-              <span className="leading-snug">{item.title}</span>
+              <div className="min-w-0">
+                <p
+                  className={`text-xs leading-snug ${
+                    active ? 'font-semibold text-slate-900' : 'text-slate-700'
+                  }`}
+                >
+                  {s.title}
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                  {s.stage} · {s.partIds.join(', ')}
+                </p>
+              </div>
             </button>
           );
         })}

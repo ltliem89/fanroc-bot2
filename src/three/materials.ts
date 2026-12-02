@@ -7,8 +7,8 @@ export interface RobotMaterialLibrary {
   micaWire: THREE.MeshBasicMaterial;
   petg: THREE.MeshStandardMaterial;
   foamDark: THREE.MeshStandardMaterial;
+  beltRubber: THREE.MeshStandardMaterial;
   pvcWhite: THREE.MeshStandardMaterial;
-  springSteel: THREE.MeshStandardMaterial;
   chromeSteel: THREE.MeshStandardMaterial;
   brass: THREE.MeshStandardMaterial;
   ttYellow: THREE.MeshStandardMaterial;
@@ -30,8 +30,11 @@ export interface RobotMaterialLibrary {
   flagRed: THREE.MeshStandardMaterial;
   ballOrange: THREE.MeshStandardMaterial;
   ballBlue: THREE.MeshStandardMaterial;
-  nylonCord: THREE.MeshStandardMaterial;
   ledWhite: THREE.MeshStandardMaterial;
+  ledActive: THREE.MeshStandardMaterial;
+  arenaMountain: THREE.MeshStandardMaterial;
+  arenaTrench: THREE.MeshStandardMaterial;
+  arenaFireZone: THREE.MeshStandardMaterial;
   contactShadow: THREE.MeshBasicMaterial;
   dispose: () => void;
 }
@@ -80,6 +83,28 @@ function createFdmLayerBumpTexture(maxAnisotropy: number): THREE.CanvasTexture {
   return tex;
 }
 
+function createBeltTreadTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 256;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#2a3340';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#475569';
+  for (let y = 0; y < h; y += 24) {
+    ctx.fillRect(10, y, w - 20, 6);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 4);
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
 function createTireTreadBumpTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const w = 256;
   const h = 128;
@@ -124,11 +149,9 @@ function createThingBotPcbTexture(maxAnisotropy: number): THREE.CanvasTexture {
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  // Emerald solder mask base
   ctx.fillStyle = '#157a3c';
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle copper trace lines
   ctx.strokeStyle = '#1f9d50';
   ctx.lineWidth = 3;
   for (let i = 0; i < 14; i++) {
@@ -139,12 +162,10 @@ function createThingBotPcbTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // White silkscreen border
   ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.lineWidth = 4;
   ctx.strokeRect(14, 14, w - 28, h - 28);
 
-  // Corner brass mounting pads
   const pads: [number, number][] = [
     [36, 36],
     [w - 36, 36],
@@ -162,29 +183,19 @@ function createThingBotPcbTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Silkscreen title
   ctx.fillStyle = '#f8fafc';
   ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('THINGBOT', 175, 74);
+  ctx.fillText('THINGBOT 01', 150, 74);
   ctx.font = '600 15px "JetBrains Mono", monospace';
   ctx.fillStyle = '#dcfce7';
-  ctx.fillText('FANROC MAKER CTRL · 5-9V', 142, 98);
+  ctx.fillText('FANROC MAU A · 4 TT + 5 SERVO', 112, 98);
 
-  // Port labels
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 16px "JetBrains Mono", monospace';
   ctx.fillText('M1   M2   M3   M4', 52, 365);
   ctx.fillText('S1  S2  S3  S4  S5', 286, 365);
-  ctx.fillText('PS2', 238, 305);
-  ctx.fillText('PWR 5-9V', 44, 150);
-
-  // Gold solder vias
-  ctx.fillStyle = '#eab308';
-  for (let i = 0; i < 15; i++) {
-    ctx.beginPath();
-    ctx.arc(290 + i * 12, 336, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.fillText('TCS3200', 220, 305);
+  ctx.fillText('2x18650', 44, 150);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -203,17 +214,6 @@ function createFlagTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillStyle = '#dc2626';
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle woven cloth texture
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-  ctx.lineWidth = 1;
-  for (let y = 0; y < h; y += 4) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
-  }
-
-  // Crisp gold star in center (standard 2:3 flag motif)
   ctx.fillStyle = '#facc15';
   ctx.beginPath();
   const cx = w * 0.5;
@@ -251,13 +251,12 @@ function createContactShadowTexture(): THREE.CanvasTexture {
     size / 2,
     size * 0.48
   );
-  grad.addColorStop(0, 'rgba(15, 23, 42, 0.34)');
-  grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.14)');
+  grad.addColorStop(0, 'rgba(15, 23, 42, 0.30)');
+  grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.12)');
   grad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  return tex;
+  return new THREE.CanvasTexture(canvas);
 }
 
 export function createRobotMaterials(
@@ -268,23 +267,24 @@ export function createRobotMaterials(
 
   const formexBump = createFormexBumpTexture(maxAnisotropy);
   const fdmBump = createFdmLayerBumpTexture(maxAnisotropy);
+  const beltMap = createBeltTreadTexture(maxAnisotropy);
   const tireBump = createTireTreadBumpTexture(maxAnisotropy);
   const pcbMap = createThingBotPcbTexture(maxAnisotropy);
   const flagMap = createFlagTexture(maxAnisotropy);
   const shadowMap = createContactShadowTexture();
-  textures.push(formexBump, fdmBump, tireBump, pcbMap, flagMap, shadowMap);
+  textures.push(formexBump, fdmBump, beltMap, tireBump, pcbMap, flagMap, shadowMap);
 
   const formex = new THREE.MeshStandardMaterial({
     color: 0x8fd1a6,
     roughness: 0.78,
     metalness: 0.02,
     bumpMap: formexBump,
-    bumpScale: 0.004,
+    bumpScale: 0.35,
   });
 
   const formexEdge = new THREE.MeshStandardMaterial({
-    color: 0x7bc295,
-    roughness: 0.85,
+    color: 0x76bc90,
+    roughness: 0.86,
     metalness: 0.02,
   });
 
@@ -295,7 +295,7 @@ export function createRobotMaterials(
     clearcoat: 1.0,
     clearcoatRoughness: 0.06,
     transparent: true,
-    opacity: isSoftwareGl ? 0.34 : 0.32,
+    opacity: isSoftwareGl ? 0.32 : 0.28,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -312,7 +312,7 @@ export function createRobotMaterials(
     roughness: 0.42,
     metalness: 0.05,
     bumpMap: fdmBump,
-    bumpScale: 0.003,
+    bumpScale: 0.25,
   });
 
   const foamDark = new THREE.MeshStandardMaterial({
@@ -320,7 +320,13 @@ export function createRobotMaterials(
     roughness: 0.92,
     metalness: 0.0,
     bumpMap: formexBump,
-    bumpScale: 0.009,
+    bumpScale: 0.7,
+  });
+
+  const beltRubber = new THREE.MeshStandardMaterial({
+    map: beltMap,
+    roughness: 0.85,
+    metalness: 0.04,
   });
 
   const pvcWhite = new THREE.MeshStandardMaterial({
@@ -328,12 +334,6 @@ export function createRobotMaterials(
     roughness: 0.34,
     metalness: 0.03,
     side: THREE.DoubleSide,
-  });
-
-  const springSteel = new THREE.MeshStandardMaterial({
-    color: 0x8c9aa9,
-    roughness: 0.25,
-    metalness: 0.88,
   });
 
   const chromeSteel = new THREE.MeshStandardMaterial({
@@ -371,7 +371,7 @@ export function createRobotMaterials(
     roughness: 0.88,
     metalness: 0.02,
     bumpMap: tireBump,
-    bumpScale: 0.012,
+    bumpScale: 1.0,
   });
 
   const wheelRim = new THREE.MeshStandardMaterial({
@@ -455,35 +455,57 @@ export function createRobotMaterials(
 
   const ballOrange = new THREE.MeshStandardMaterial({
     color: 0xf97316,
-    roughness: 0.52,
+    roughness: 0.5,
     metalness: 0.0,
   });
 
   const ballBlue = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    roughness: 0.52,
-    metalness: 0.0,
-  });
-
-  const nylonCord = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.75,
+    color: 0x0ea5e9,
+    roughness: 0.5,
     metalness: 0.0,
   });
 
   const ledWhite = new THREE.MeshStandardMaterial({
     color: 0xfef9c3,
     emissive: 0xfef08a,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.25,
     roughness: 0.2,
     metalness: 0.0,
+  });
+
+  const ledActive = new THREE.MeshStandardMaterial({
+    color: 0x22d3ee,
+    emissive: 0x06b6d4,
+    emissiveIntensity: 1.4,
+    roughness: 0.2,
+    metalness: 0.0,
+  });
+
+  const arenaMountain = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    roughness: 0.85,
+    metalness: 0.04,
+  });
+
+  const arenaTrench = new THREE.MeshStandardMaterial({
+    color: 0x0284c7,
+    roughness: 0.65,
+    metalness: 0.05,
+  });
+
+  const arenaFireZone = new THREE.MeshStandardMaterial({
+    color: 0xf97316,
+    roughness: 0.8,
+    metalness: 0.02,
+    transparent: true,
+    opacity: 0.32,
   });
 
   const contactShadow = new THREE.MeshBasicMaterial({
     map: shadowMap,
     transparent: true,
     depthWrite: false,
-    opacity: 0.75,
+    opacity: 0.72,
   });
 
   const allMaterials = [
@@ -493,8 +515,8 @@ export function createRobotMaterials(
     micaWire,
     petg,
     foamDark,
+    beltRubber,
     pvcWhite,
-    springSteel,
     chromeSteel,
     brass,
     ttYellow,
@@ -516,8 +538,11 @@ export function createRobotMaterials(
     flagRed,
     ballOrange,
     ballBlue,
-    nylonCord,
     ledWhite,
+    ledActive,
+    arenaMountain,
+    arenaTrench,
+    arenaFireZone,
     contactShadow,
   ];
 
@@ -528,8 +553,8 @@ export function createRobotMaterials(
     micaWire,
     petg,
     foamDark,
+    beltRubber,
     pvcWhite,
-    springSteel,
     chromeSteel,
     brass,
     ttYellow,
@@ -551,8 +576,11 @@ export function createRobotMaterials(
     flagRed,
     ballOrange,
     ballBlue,
-    nylonCord,
     ledWhite,
+    ledActive,
+    arenaMountain,
+    arenaTrench,
+    arenaFireZone,
     contactShadow,
     dispose: () => {
       for (const m of allMaterials) m.dispose();

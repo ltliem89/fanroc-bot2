@@ -1,0 +1,1117 @@
+{
+  "project": "Bot 1 — ThingBot 01 · Mẫu A (Lệnh Cải Tiến 02 — Vòng 2)",
+  "scale": "1 unit = 1 mm",
+  "partSummary": {
+    "total": 23,
+    "chot": 12,
+    "chuaDo": 11
+  },
+  "changelogV1ToV2": [
+    {
+      "item": "Danh mục mã mảnh thống nhất",
+      "v1Value": "29 mã A-P01..A-Q10 / A-M1..A-BALLS",
+      "v2Value": "Đúng 23 mã chuẩn §1 (A01..H02): 12 CHỐT + 11 CHƯA ĐO tham số",
+      "reason": "1 mã duy nhất khớp đồng bộ 3D, DXF/SVG, STL, BOM và lắp ráp (CG-1..CG-8)"
+    },
+    {
+      "item": "Vị trí trục vai S1 từ mặt trước",
+      "v1Value": "Y = 75 mm (trong khoảng cũ 55–95 mm)",
+      "v2Value": "s = 58,0 mm (siết trong 55–60,8 mm)",
+      "reason": "G-P0-03/S-P0-03: s > 60,8 mm thì √((s+204,5)²+140²) > 300 mm, tay không tới lỗ cờ"
+    },
+    {
+      "item": "Tư thế cắm cờ & biên R01",
+      "v1Value": "~430 mm (biên ~70 mm — SAI theo CAD TiFa)",
+      "v2Value": "484,5 mm (biên 15,5 mm; công khai rủi ro R07 ±25 mm)",
+      "reason": "Tính lại từ CAD TiFa: thân 280 + lỗ 204,5 = 484,5 mm; chờ đo V-29"
+    },
+    {
+      "item": "Khoảng cách & số lượng gờ băng C02",
+      "v1Value": "11 gờ bước 38 mm",
+      "v2Value": "15 gờ cao 16 mm, bước 28 mm (≤30 mm)",
+      "reason": "F-A2: bóng lăn ngược đạt vận tốc vượt gờ sau 32,7 mm"
+    },
+    {
+      "item": "Cao độ tâm bóng đặt rãnh R1 / R2 / R3",
+      "v1Value": "35 / 115 / 150 mm (lấy nhầm cao gờ làm đáy)",
+      "v2Value": "25 / 100 / 130 mm (đáy rãnh CAD 5 / 80 / 110 + R20)",
+      "reason": "CAD TiFa §4.2 + quy trình đặt sát đáy ≤13,8 / ≤20,8 mm (T7)"
+    },
+    {
+      "item": "Tọa độ R3 đầy đủ & khối lượng tay",
+      "v1Value": "Thiếu tọa độ Y/Z R3 & bảng khối lượng từng đoạn tay",
+      "v2Value": "Bổ sung tọa độ R3 (Y=165, Z=130, E03=52 -> 470 mm) + bảng khối lượng ≤0,25 kg + CoG pin/mạch",
+      "reason": "G-P0-04, S-P1-09, CG-5 & CG-8"
+    }
+  ],
+  "r01Audit": [
+    {
+      "poseId": "stowed",
+      "poseName": "Thu gọn (Xuất phát)",
+      "datum": "Mép ngoài thân/bánh đến đầu tay gập (cờ nạp sẵn không tính — FAQ 40)",
+      "widthX": 280,
+      "lengthY": 290,
+      "worstCaseLenY": 291.5,
+      "heightZ": 450,
+      "limitSummary": "≤300×300×850 (Lệnh 02: ≤295)",
+      "marginMm": 5,
+      "worstMarginMm": 3.5,
+      "status": "ĐẠT",
+      "note": "Giữ đúng ≤295 mm (không để 300 mm biên 0). Bánh âm trong khung 280 mm; đầu cờ dọc thân Z=450 mm."
+    },
+    {
+      "poseId": "flag",
+      "poseName": "Tay vươn cắm cờ (s = 58,0 mm)",
+      "datum": "Mặt sau robot (280) → tâm lỗ cờ CAD TiFa (204,5 mm từ mép chân núi)",
+      "widthX": 280,
+      "lengthY": 484.5,
+      "worstCaseLenY": 486,
+      "heightZ": 455,
+      "limitSummary": "≤500 một chiều × 300 × 850",
+      "marginMm": 15.5,
+      "worstMarginMm": 14,
+      "status": "CÓ ĐIỀU KIỆN",
+      "note": "ĐÃ SỬA LỆNH 02 (430 mm cũ là SAI). CẢNH BÁO R07 ±25 mm: biên 15,5 mm < 25 mm — nếu lỗ sân lệch +25 mm thì tổng dài 509,5 mm (vượt 9,5 mm)! Bắt buộc đo V-29 & căn mặt trước vuông góc chân núi."
+    },
+    {
+      "poseId": "reach_r3",
+      "poseName": "Tay vươn đặt bóng R3 (tọa độ đầy đủ)",
+      "datum": "Mặt sau (280) + Y_tâm_bóng R3 (165 từ mặt trước) + đầu ngón kẹp E03 (+25)",
+      "widthX": 280,
+      "lengthY": 470,
+      "worstCaseLenY": 471.5,
+      "heightZ": 495,
+      "limitSummary": "≤500 một chiều × 300 × 850",
+      "marginMm": 30,
+      "worstMarginMm": 28.5,
+      "status": "ĐẠT",
+      "note": "Tọa độ R3 đầy đủ: đáy rãnh Z=110, tâm bóng Z=130 (CAD TiFa), Y=165 mm trước mặt robot; ngón kẹp E03 = 52 mm (tham số). Khoảng vai→tâm bóng = 280,4 mm ≤ 300 mm."
+    },
+    {
+      "poseId": "reach_r1_r2",
+      "poseName": "Đặt bóng R1 / R2 & Khu Chữa Cháy",
+      "datum": "Mặt sau (280) → tâm rãnh R1 (Y=65, Z_tâm=25) / R2 (Y=120, Z_tâm=100)",
+      "widthX": 280,
+      "lengthY": 425,
+      "worstCaseLenY": 426.5,
+      "heightZ": 465,
+      "limitSummary": "≤500 một chiều × 300 × 850",
+      "marginMm": 75,
+      "worstMarginMm": 73.5,
+      "status": "ĐẠT",
+      "note": "Hạ kẹp sát đáy rãnh (thả ≤13,8 mm R1 / ≤20,8 mm R2) rồi mới mở; tránh thả nhầm tầng trang trí đáy 40 mm (0đ)."
+    },
+    {
+      "poseId": "max_height",
+      "poseName": "Chiều cao cực đại mọi tư thế",
+      "datum": "Mặt sàn Z=0 → đỉnh khớp khuỷu S2 khi chuyển trạng thái",
+      "widthX": 280,
+      "lengthY": 484.5,
+      "worstCaseLenY": 486,
+      "heightZ": 515,
+      "limitSummary": "≤850 (mục tiêu ≤~650 mm)",
+      "marginMm": 335,
+      "worstMarginMm": 333.5,
+      "status": "ĐẠT",
+      "note": "Biên chiều cao rất rộng (>330 mm dưới trần R01 850 mm)."
+    }
+  ],
+  "portBudget": [
+    {
+      "port": "M1",
+      "partRef": "H01",
+      "device": "Động cơ TT chạy trái",
+      "modelType": "TT Thing Edges (đo V-3)",
+      "task": "Dẫn động bánh nhựa trái",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "M2",
+      "partRef": "H01",
+      "device": "Động cơ TT chạy phải",
+      "modelType": "TT Thing Edges (đo V-3)",
+      "task": "Dẫn động bánh nhựa phải",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "M3",
+      "partRef": "B01",
+      "device": "Động cơ TT con lăn hút",
+      "modelType": "TT Thing Edges (đo V-3)",
+      "task": "Cuốn bóng Ø40 qua khe ~5 mm lên chân băng",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "M4",
+      "partRef": "C03",
+      "device": "Động cơ TT băng nghiêng 35°",
+      "modelType": "TT Thing Edges (đo V-3)",
+      "task": "Nâng bóng lên Z=280; dừng khi khay đầy 3/3",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "S1",
+      "partRef": "E04/E01",
+      "device": "Servo vai tay 2 bậc",
+      "modelType": "MG996R 180° (stall datasheet 9,4 kg·cm — đo V-9)",
+      "task": "Nâng/hạ tay vai 160 mm (0–120°)",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "S2",
+      "partRef": "E04/E02",
+      "device": "Servo khuỷu tay 2 bậc",
+      "modelType": "MG996R 180° (đo V-9)",
+      "task": "Duỗi/gập tay khuỷu 140 mm (0–135°)",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "S3",
+      "partRef": "E03",
+      "device": "Servo kẹp 2 ngón",
+      "modelType": "SG90 180° (chỉ kẹp, 0 tải nâng)",
+      "task": "Mở 46 mm (≥40) / khép Ø10 giữ bóng & cờ",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "S4",
+      "partRef": "D03",
+      "device": "Servo cửa phân luồng",
+      "modelType": "SG90 180° (đo V-9)",
+      "task": "Gạt ±45° tách bóng cam / xanh",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "S5",
+      "partRef": "D02",
+      "device": "Servo cửa đọc màu",
+      "modelType": "SG90 180° (đo V-9)",
+      "task": "Đóng 90° giữ bóng đứng yên 0,5 s đọc TCS3200",
+      "status": "Đang dùng"
+    },
+    {
+      "port": "IO / PS2 / PWR",
+      "partRef": "G01/G02/D02",
+      "device": "ThingBot + PS2 + TCS3200 + Pin 2S",
+      "modelType": "Bắt buộc V4 · 2×18650 ≤9V (RE03)",
+      "task": "Không tự thêm cổng/cảm biến/công tắc ngoài RE05",
+      "status": "Đủ 4 TT + 5 Servo (0 thừa)"
+    }
+  ],
+  "armMassBudget": {
+    "summary": {
+      "totalEstMassG": 234.7,
+      "limitMassG": 250,
+      "estWorstHorizTorqueKgCm": 4.38,
+      "workingTorqueLimit40PctKgCm": 3.76,
+      "note": "Khi duỗi ngang hoàn toàn mô-men ~4,38 kg·cm (>3,76 kg·cm 40% stall datasheet) nhưng ở tư thế đặt R3 (vai ~80°, cos hiệu dụng ~0,76) mô-men còn ~3,33 kg·cm < 3,76 kg·cm. BẮT BUỘC cân thật M-m & thử tải 5 s K-A4: nếu tay thật >250 g phải thêm giảm tốc vai (không tự đổi servo RE05)."
+    },
+    "rows": [
+      {
+        "partCode": "E01",
+        "name": "Đoạn tay vai (L1 = 160 mm, khoét nhẹ)",
+        "estMassG": 58,
+        "cogFromShoulderMm": 76,
+        "torqueKgCmAtHoriz": 0.44,
+        "measureNote": "Cân thật bằng cân nhà bếp ±1 g (M-m)"
+      },
+      {
+        "partCode": "E04 (S2)",
+        "name": "Servo khuỷu MG996R + gá khuỷu + đĩa nhôm",
+        "estMassG": 62,
+        "cogFromShoulderMm": 160,
+        "torqueKgCmAtHoriz": 0.99,
+        "measureNote": "Kiểm tra khối lượng & stall thật V-9"
+      },
+      {
+        "partCode": "E02",
+        "name": "Đoạn tay khuỷu (L2 = 140 mm, khoét nhẹ)",
+        "estMassG": 46,
+        "cogFromShoulderMm": 228,
+        "torqueKgCmAtHoriz": 1.05,
+        "measureNote": "Cân thật riêng đoạn E02 (M-m)"
+      },
+      {
+        "partCode": "E03 (S3)",
+        "name": "Kẹp 2 ngón PETG + SG90 + đệm cao su",
+        "estMassG": 52,
+        "cogFromShoulderMm": 305,
+        "torqueKgCmAtHoriz": 1.59,
+        "measureNote": "Cân thật sau khi in PETG (M-m)"
+      },
+      {
+        "partCode": "Ốc + dây",
+        "name": "Ốc M3 tay + dây servo chạy dọc tay",
+        "estMassG": 14,
+        "cogFromShoulderMm": 155,
+        "torqueKgCmAtHoriz": 0.22,
+        "measureNote": "Cân gộp cụm tay hoàn chỉnh"
+      },
+      {
+        "partCode": "Bóng Ø40",
+        "name": "Bóng bàn thi đấu 40+ (tải hữu ích)",
+        "estMassG": 2.7,
+        "cogFromShoulderMm": 325,
+        "torqueKgCmAtHoriz": 0.09,
+        "measureNote": "Luật V4: 2,7 g chuẩn"
+      }
+    ]
+  },
+  "electronicsCog": [
+    {
+      "partCode": "G01",
+      "name": "Mạch ThingBot + đầu nhận PS2 + gá rãnh ±15 mm",
+      "coordMm": "X = 140, Y = 215, Z = 178 mm",
+      "estMassG": 55,
+      "status": "CHƯA ĐO",
+      "purpose": "Lùi về nửa sau thân giúp giữ CoG gần tâm trục sau, tránh cản đường băng C01; rãnh chỉnh ±15 mm chờ đo V-1."
+    },
+    {
+      "partCode": "G02",
+      "name": "Pin 2S (2×18650 ≤9V) + khay PETG",
+      "coordMm": "X = 140, Y = 230, Z = 56 mm",
+      "estMassG": 105,
+      "status": "CHƯA ĐO",
+      "purpose": "Đặt thấp sát tấm đáy A01 và lùi sau làm đối trọng khi tay vươn cắm cờ 484,5 mm / R3 470 mm."
+    }
+  ],
+  "drivingRules": [
+    {
+      "id": "DR-1",
+      "title": "Căn vuông góc chân núi trước khi cắm cờ",
+      "rule": "Luôn ép mặt trước robot vuông góc mép chân núi trước khi vươn tay cắm cờ (biên R01 chỉ 15,5 mm; tiếp cận lệch góc khiến lỗ xa 230–262 mm vượt tầm với tay)."
+    },
+    {
+      "id": "DR-2",
+      "title": "Không dừng băng khi có bóng trên băng 35°",
+      "rule": "Nếu dừng M4 lúc còn bóng giữa đường băng, bóng có thể lăn ngược hết 420 mm trong 0,39 s; luôn chạy hết chu kỳ bóng vào khay rồi mới ngắt M4."
+    },
+    {
+      "id": "DR-3",
+      "title": "Kỷ luật dừng M4 khi khay chờ đạt 3/3 bóng",
+      "rule": "Khay D01 chứa tối đa 3 bóng có cữ cơ khí cuối máng — lái quan sát qua thành Mica trong suốt và ngắt băng M4 ngay khi đầy 3/3 để chống dồn bóng."
+    },
+    {
+      "id": "DR-4",
+      "title": "Đặt sát đáy rãnh — KHÔNG thả rơi & tránh tầng trang trí",
+      "rule": "Hạ kẹp E03 tới sát đáy rãnh (cao độ thả ≤13,8 mm R1 / ≤20,8 mm R2–R3; tâm bóng 25/100/130 mm) rồi mới mở; tuyệt đối tránh tầng trang trí đáy 40 mm (0đ, bóng cam −3đ)."
+    }
+  ],
+  "benchTestsSection4": [
+    {
+      "code": "V-29",
+      "title": "Lỗ cờ núi thật (PHÉP ĐO CHẶN)",
+      "methodAndTool": "Thước/kẹp + thước dây trên cả 4 núi thật: khoảng cách lỗ Ø45 tới chân núi (4 hướng), Ø lỗ, sâu lỗ, Z miệng lỗ",
+      "passCriterion": "Lỗ 195–214 mm vuông góc (danh nghĩa 204,5 mm), sâu ≥30 mm, Ø45 (nếu >237 mm phải tính lại tay)",
+      "blockedParts": "E01, E02, F01, s vai, tư thế cờ 484,5 mm",
+      "cadStatus": "Đã khóa vai s=58 mm & tư thế cờ 484,5 mm theo CAD 204,5 mm (để tham số)",
+      "benchStatus": "Chưa xác định được — phải đo trên núi thật trước khi cắt"
+    },
+    {
+      "code": "V-1",
+      "title": "Kích thước mạch ThingBot thật",
+      "methodAndTool": "Thước cặp đo dài × rộng × tọa độ 4 lỗ bắt mạch thật",
+      "passCriterion": "Có số đo thật ±0,5 mm; khớp gá rãnh trượt ±15 mm",
+      "blockedParts": "G01",
+      "cadStatus": "Đã thiết kế gá rãnh trượt ±15 mm, không khoan lỗ cố định",
+      "benchStatus": "Chưa xác định được — đo mạch thật rồi chốt"
+    },
+    {
+      "code": "V-3",
+      "title": "Kích thước động cơ TT thật",
+      "methodAndTool": "Thước cặp đo TT thật (dài × rộng × cao, Ø trục, vị trí bánh theo Y)",
+      "passCriterion": "Có số đo thật; gá H01 và lỗ puli C03 cắt theo số thật",
+      "blockedParts": "H01, C03, A03, B02",
+      "cadStatus": "Để tham số trong A03/B02/C03/H01 (không chốt theo số cũ 70×22×18)",
+      "benchStatus": "Chưa xác định được — đo TT thật trước khi cắt gá"
+    },
+    {
+      "code": "V-9",
+      "title": "Lực stall + kích thước servo thật",
+      "methodAndTool": "Servo kéo quả cân qua ròng rọc ở 6V ghi stall; thước cặp đo SG90/MG996R",
+      "passCriterion": "Stall MG996R ≥9,4 kg·cm (nếu thấp hơn phải báo đội ý tưởng thêm giảm tốc)",
+      "blockedParts": "E03, E04, D02, D03",
+      "cadStatus": "Ghi rõ 9,4 kg·cm là số datasheet; hốc servo E04 để tham số",
+      "benchStatus": "Chưa xác định được — đo lực kéo thật ở 6V"
+    },
+    {
+      "code": "M-m",
+      "title": "Cân từng đoạn tay + toàn robot thật",
+      "methodAndTool": "Cân điện tử nhà bếp (±1 g): cân riêng E01, E02, E03, S2, pin G02, mạch G01",
+      "passCriterion": "Tổng cụm tay ≤~0,25 kg (250 g) cho vai MG996R trực tiếp; ghi CoG thật",
+      "blockedParts": "E01, E02, E03, A04, G01, G02, H02",
+      "cadStatus": "Ước tính CAD ~230,7 g (đủ dưới 250 g); ghi rõ bảng khối lượng",
+      "benchStatus": "Chưa xác định được — cân thật sau khi gia công"
+    },
+    {
+      "code": "M-μ1",
+      "title": "Hệ số ma sát μ EVA–bánh xe",
+      "methodAndTool": "Kéo khối bánh xe trên thảm EVA thật bằng cân lò xo tới khi trượt (lặp 5 lần)",
+      "passCriterion": "μ_s ≥0,30 (biên ~30% trên ngưỡng quay gấp 0,23); 0,23–0,30 hạn chế tốc độ quay",
+      "blockedParts": "H01",
+      "cadStatus": "Dùng bánh nhựa không gai cứng theo RC01",
+      "benchStatus": "Chưa xác định được — kéo thử trên thảm EVA thật"
+    },
+    {
+      "code": "M-μ3",
+      "title": "Hệ số ma sát μ ngón kẹp–bóng",
+      "methodAndTool": "Mặt phẳng nghiêng với ngón kẹp thật + bóng bàn Ø40",
+      "passCriterion": "Không bắt buộc nếu giữ PA-a mở kẹp ≥40 mm (46 mm); nếu chọn PA-b lót cao su cần μ ≥0,55",
+      "blockedParts": "E03",
+      "cadStatus": "Đã chọn rõ PA-a mở kẹp 46 mm (≥40 mm tự khóa hình học) + đệm cao su bám nhẹ",
+      "benchStatus": "Chưa xác định được — xác nhận cùng phép thử K-A5"
+    },
+    {
+      "code": "K-A2",
+      "title": "Băng nghiêng 35° với 20 bóng thật + khay đầy",
+      "methodAndTool": "Chạy băng 35° + con lăn B01 với 20 bóng thật liên tục, thử dừng băng & khay đầy 3/3",
+      "passCriterion": "0 kẹt, 0 lăn ngược trong 20 bóng liên tục",
+      "blockedParts": "B01, C01, C02, C05, D01",
+      "cadStatus": "Góc chốt 35°, 15 gờ cao 16 mm bước 28 mm (≤30 mm), khe chặn cong 4 mm",
+      "benchStatus": "Chưa xác định được — thử 20 bóng thật trên khung ráp"
+    },
+    {
+      "code": "K-A3",
+      "title": "TCS3200 đọc màu tại cửa dừng S5 (0,5 s)",
+      "methodAndTool": "Đọc bóng cam/xanh đứng yên tại cửa S5, mỗi màu 20 lần dưới ánh sáng sân thật",
+      "passCriterion": "≥19/20 lần đúng mỗi màu; chốt thời gian dừng tối thiểu (~0,5 s)",
+      "blockedParts": "D02",
+      "cadStatus": "Bố trí cửa dừng 90° + chụp che sáng cách bóng 15 mm",
+      "benchStatus": "Chưa xác định được — hiệu chuẩn thực tế với GY-31"
+    },
+    {
+      "code": "K-A4",
+      "title": "Mô-men tay ở tư thế vươn xa R3 (giữ 5 s)",
+      "methodAndTool": "Tay cầm bóng 2,7 g ở tư thế đặt R3 (vai ~80°, khuỷu duỗi), giữ yên 5 s",
+      "passCriterion": "MG996R giữ bóng + tay không sụt góc trong 5 s",
+      "blockedParts": "E01, E02, E04",
+      "cadStatus": "Ước tính tải R3 ~3,33 kg·cm < 3,76 kg·cm (40% stall datasheet)",
+      "benchStatus": "Chưa xác định được — thử giữ tải thật 5 s"
+    },
+    {
+      "code": "K-A5",
+      "title": "Kẹp S3 giữ bóng chạy + phanh + quay 180° (20 lần)",
+      "methodAndTool": "Kẹp bóng, chạy xe 2 m + phanh + quay 180°, đưa tay theo quỹ đạo thật 20 lần",
+      "passCriterion": "0 lần tuột / 20 lần",
+      "blockedParts": "E03",
+      "cadStatus": "Mở kẹp 46 mm, khép tới Ø10, đầu ngón bo tròn đệm cao su",
+      "benchStatus": "Chưa xác định được — thử 20 chu kỳ vật lý sau khi in PETG"
+    },
+    {
+      "code": "T7",
+      "title": "Thả bóng \"đặt\" vào mockup rãnh R1/R2/R3",
+      "methodAndTool": "Mockup rãnh vật liệu núi thật (đáy 5/80/110, gờ 10/15), thả từ 15/30/50/100 mm, 10 lần/cao độ",
+      "passCriterion": "Chốt cao độ thả tối đa (mục tiêu ≤13,8 mm R1 / ≤20,8 mm R2–R3); ≥9/10 nằm lại rãnh",
+      "blockedParts": "E03, quy trình đặt §2.6",
+      "cadStatus": "Đã sửa tâm bóng R1/R2/R3 = 25/100/130 mm & mô phỏng đặt sát đáy không thả rơi",
+      "benchStatus": "Chưa xác định được — hệ số nảy e=0,85 là giả định minh họa, cần thử T7 thật"
+    },
+    {
+      "code": "T2",
+      "title": "Cắm cờ 5/5 trên núi thật",
+      "methodAndTool": "Áp mặt trước robot tì sát chân núi, căn vuông góc; cắm 5 lần; đo R01 từ mặt trước nhất thật",
+      "passCriterion": "5/5 cờ vào lỗ Ø45 đứng vững nghiêng ≤45°, tổng dài R01 ≤500 mm",
+      "blockedParts": "E01, E02, F01",
+      "cadStatus": "Tầm cắm cờ 484,5 mm (biên 15,5 mm) với vai s=58,0 mm",
+      "benchStatus": "Chưa xác định được — thử 5/5 trên núi thật sau khi đo V-29"
+    },
+    {
+      "code": "K-A6",
+      "title": "Đo bao hình R01 ở 3 tư thế trên robot thật",
+      "methodAndTool": "Đo thước trực tiếp từ datum xấu nhất ở thu gọn / cắm cờ / đặt R3",
+      "passCriterion": "Thu gọn ≤295 mm; vươn cờ/R3 ≤500 mm một chiều, cao ≤850 mm",
+      "blockedParts": "Toàn robot (§3.5)",
+      "cadStatus": "ĐẠT trên CAD 3D (290 / 484,5 / 470 mm; 0 cặp xuyên nhau ở 0–100%)",
+      "benchStatus": "Chưa xác định được — đo kiểm lại sau khi ráp hoàn chỉnh"
+    }
+  ],
+  "bomSummary": {
+    "pricedSubtotalVnd": 4084000,
+    "unpricedItemsCount": 2,
+    "cg5Note": "Không chốt tổng tuyệt đối khi còn món ghi \"chưa có giá\""
+  },
+  "bomItems": [
+    {
+      "code": "BOM-01",
+      "partRefs": "G01, H01, B01(M3), C03(M4)",
+      "name": "Bộ mạch ThingBot + Tay cầm PS2 + 4 động cơ TT + 2 bánh dẫn động nhựa",
+      "spec": "Bộ điều khiển bắt buộc FANROC (chỉ mua, không chế — RC01)",
+      "material": "Điện tử + nhựa ABS",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 2999000,
+      "source": "Thing Edges (giá niêm yết công khai)"
+    },
+    {
+      "code": "BOM-02",
+      "partRefs": "E04 (S1/S2)",
+      "name": "Servo MG996R 180° bánh răng kim loại + đĩa nhôm 25T",
+      "spec": "Vai S1 & khuỷu S2 (stall datasheet 9,4 kg·cm @6V — đo thật V-9)",
+      "material": "Kim loại / ABS",
+      "unit": "Cái",
+      "qty": 2,
+      "unitPriceVnd": 85000,
+      "source": "Hshop / NShop VN"
+    },
+    {
+      "code": "BOM-03",
+      "partRefs": "E03 (S3), D03 (S4), D02 (S5)",
+      "name": "Servo SG90 180°",
+      "spec": "Kẹp S3 (chỉ kẹp), cửa phân luồng S4, cửa đọc S5",
+      "material": "Nhựa ABS",
+      "unit": "Cái",
+      "qty": 3,
+      "unitPriceVnd": 28000,
+      "source": "Hshop / NShop VN"
+    },
+    {
+      "code": "BOM-04",
+      "partRefs": "D02",
+      "name": "Module cảm biến màu TCS3200 (GY-31)",
+      "spec": "4 LED trắng + bộ lọc RGB đặt trên cửa dừng S5",
+      "material": "PCB quang học",
+      "unit": "Module",
+      "qty": 1,
+      "unitPriceVnd": 55000,
+      "source": "Hshop VN"
+    },
+    {
+      "code": "BOM-05",
+      "partRefs": "G02",
+      "name": "2 cell pin Li-ion 18650 (≤9V danh định) + công tắc nguồn + đầu nối",
+      "spec": "Đúng 2 cell nối tiếp, cấm hàn trực tiếp cực pin (RE03)",
+      "material": "Li-ion 18650",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 135000,
+      "source": "NShop / Thế Giới IC"
+    },
+    {
+      "code": "BOM-06",
+      "partRefs": "A01, A02, A03, B02, C05, D01, D02, D03, E01, E02, E04",
+      "name": "Tấm Formex PVC dày 10 mm + công cắt laser ±0,5 mm",
+      "spec": "Khổ 600 × 900 mm (cắt mảnh CHỐT trước; mảnh CHƯA ĐO cắt sau khi đo §4)",
+      "material": "Formex 10 mm",
+      "unit": "Tấm + cắt",
+      "qty": 1,
+      "unitPriceVnd": 145000,
+      "source": "Xưởng laser địa phương"
+    },
+    {
+      "code": "BOM-07",
+      "partRefs": "C04, D01 (thành U), D02 (tấm chặn 5 mm)",
+      "name": "Tấm Mica trong suốt dày 5 mm + công cắt laser ±0,5 mm",
+      "spec": "Khổ 400 × 600 mm",
+      "material": "Mica 5 mm",
+      "unit": "Tấm + cắt",
+      "qty": 1,
+      "unitPriceVnd": 130000,
+      "source": "Xưởng laser địa phương"
+    },
+    {
+      "code": "BOM-08",
+      "partRefs": "A04, B01, C02, C03, C05, D02, D03, E03, E04, G01, G02, H01",
+      "name": "Cuộn nhựa in 3D PETG (ước tính ~440 g cho toàn bộ STL)",
+      "spec": "In wall 1,2–1,6 mm, infill 30–50% tùy chi tiết",
+      "material": "PETG 1,75 mm",
+      "unit": "Cuộn 0,5 kg",
+      "qty": 1,
+      "unitPriceVnd": 135000,
+      "source": "3DThinking / Meme3D VN"
+    },
+    {
+      "code": "BOM-09",
+      "partRefs": "C01, B01, E03",
+      "name": "Dây đai cao su băng tải rộng 120 mm + tấm cao su bọc con lăn & đệm kẹp",
+      "spec": "Dài 900 mm khép kín + cao su bám nhẹ (đo dày & μ thực tế M-μ3/K-A2)",
+      "material": "Cao su / vải bố",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 95000,
+      "source": "Chợ Dân Sinh / Shopee cơ khí"
+    },
+    {
+      "code": "BOM-10",
+      "partRefs": "H02",
+      "name": "Bánh phụ / bi cầu giữ thăng bằng (×2)",
+      "spec": "Nhựa / bi cầu Ø~30 mm (chốt Ø theo chiều cao gầm thật H01)",
+      "material": "Thép / nylon",
+      "unit": "Cái",
+      "qty": 2,
+      "unitPriceVnd": 18000,
+      "source": "Hshop VN"
+    },
+    {
+      "code": "BOM-11",
+      "partRefs": "F01",
+      "name": "Cột cờ Ø10 cao 140 mm + lá cờ Quốc kỳ 2:3 (90×60) + đế Ø45",
+      "spec": "Đúng Bảng 4 luật V4",
+      "material": "Nhựa/gỗ + vải",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 25000,
+      "source": "Văn phòng phẩm / tự hoàn thiện"
+    },
+    {
+      "code": "BOM-12",
+      "partRefs": "Toàn robot (A01..H02)",
+      "name": "Bộ ốc inox M3 chi tiết: M3×8 (20), M3×12 (30), M3×16 (40), M3×20 (24), M3×30 (12) + đai ốc chống trôi (100) + vòng đệm (100) + trụ đồng M3×12 (8) + M2×8 (16)",
+      "spec": "Khớp chính xác số lượng theo trình tự lắp §3.4",
+      "material": "Inox 304 + đồng",
+      "unit": "Bộ đầy đủ",
+      "qty": 1,
+      "unitPriceVnd": 75000,
+      "source": "Cửa hàng bulong inox"
+    },
+    {
+      "code": "BOM-13",
+      "partRefs": "B02, C03",
+      "name": "Trục thép + ổ bi/bạc lót cho con lăn B01 và 3 puli C03",
+      "spec": "Ø trục & mã ổ bi chờ đo khớp nối TT thật (V-3) và đai C01 thật",
+      "material": "Thép trục + ổ bi",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": null,
+      "source": "chưa có giá — chốt mã ổ bi sau khi đo V-3"
+    },
+    {
+      "code": "BOM-14",
+      "partRefs": "E04 (dự phòng G-P0-04)",
+      "name": "Cặp bánh răng giảm tốc vai 2:1 (chỉ mua nếu cân tay thật M-m > 0,25 kg)",
+      "spec": "Dự phòng theo §2.7 & G-P0-04 nếu tay thật vượt ngưỡng 250 g",
+      "material": "PETG / nhôm",
+      "unit": "Bộ (dự phòng)",
+      "qty": 1,
+      "unitPriceVnd": null,
+      "source": "chưa có giá — chỉ kích hoạt sau khi cân thật M-m"
+    }
+  ],
+  "parts23": [
+    {
+      "code": "A01",
+      "name": "Tấm đáy khung chính (280×280)",
+      "status": "CHỐT",
+      "material": "Formex 10 mm, cắt laser, bo cạnh",
+      "dimensionsMm": "280 × 280 × 10 (Z sàn ~40; ±0,5 mm)",
+      "assembledCenterMm": [
+        140,
+        140,
+        40
+      ],
+      "blockingTests": [
+        "V-3"
+      ]
+    },
+    {
+      "code": "A02",
+      "name": "Tấm nắp trên khung (khoét băng + lỗ đế vai s=58 mm)",
+      "status": "CHỐT",
+      "material": "Formex 10 mm, cắt laser, bo cạnh",
+      "dimensionsMm": "280 × 280 × 10 (khoét băng 124 mm; vai s = 58,0 mm ∈ [55–60,8])",
+      "assembledCenterMm": [
+        140,
+        140,
+        260
+      ],
+      "blockingTests": [
+        "V-29"
+      ]
+    },
+    {
+      "code": "A03",
+      "name": "Tấm hông trái + phải (×2 đối xứng)",
+      "status": "CHƯA ĐO",
+      "material": "Formex 10 mm, cắt laser",
+      "dimensionsMm": "Dài 280 × Cao [THAM SỐ ~210 mm, chưa đo — phải đo thật] × 10",
+      "assembledCenterMm": [
+        140,
+        140,
+        150
+      ],
+      "blockingTests": [
+        "V-3",
+        "K-A6"
+      ]
+    },
+    {
+      "code": "A04",
+      "name": "Thanh giằng góc đứng (×4 góc)",
+      "status": "CHƯA ĐO",
+      "material": "In 3D PETG (STL) hoặc nhôm hộp",
+      "dimensionsMm": "4 × [Tiết diện tham số 16×16 × Cao ~210 mm — chưa đo thật]",
+      "assembledCenterMm": [
+        140,
+        140,
+        150
+      ],
+      "blockingTests": [
+        "M-m"
+      ]
+    },
+    {
+      "code": "B01",
+      "name": "Con lăn hút trước (Ø~60 + bọc cao su)",
+      "status": "CHƯA ĐO",
+      "material": "Lõi PETG (STL) + bọc cao su gai + TT M3",
+      "dimensionsMm": "Ø ngoài ~60 × Dài ~120 (tâm Z~45, khe sàn ~5 — Ø lõi & dày cao su chưa đo)",
+      "assembledCenterMm": [
+        140,
+        24,
+        45
+      ],
+      "blockingTests": [
+        "K-A2",
+        "V-3"
+      ]
+    },
+    {
+      "code": "B02",
+      "name": "Trục con lăn + 2 giá đỡ chữ L",
+      "status": "CHƯA ĐO",
+      "material": "Trục thép Ø tham số + 2 gá Formex 10 mm cắt laser",
+      "dimensionsMm": "Trục dài ~148 (Ø trục & Ø lỗ gá chưa đo — theo ổ bi/khớp M3 thật)",
+      "assembledCenterMm": [
+        140,
+        24,
+        45
+      ],
+      "blockingTests": [
+        "V-3",
+        "K-A2"
+      ]
+    },
+    {
+      "code": "C01",
+      "name": "Băng tải nghiêng góc chốt 35° (420×120)",
+      "status": "CHỐT",
+      "material": "Dây đai cao su/vải bố rộng 120 mm (dày đai chờ đo mẫu mua thật)",
+      "dimensionsMm": "Dài ~420 × Rộng ~120 · Góc chốt 35° duy nhất (ΔZ = 240,9 mm)",
+      "assembledCenterMm": [
+        140,
+        148,
+        160
+      ],
+      "blockingTests": [
+        "K-A2"
+      ]
+    },
+    {
+      "code": "C02",
+      "name": "Bộ 15 gờ đẩy trên băng (cao 16, bước 28 mm ≤30)",
+      "status": "CHỐT",
+      "material": "PETG in 3D / cao su cứng dán–bắt vít lên đai",
+      "dimensionsMm": "15 gờ × (112 × 5 × 16 mm) · Bước gờ 28 mm (≤30 mm theo F-A2)",
+      "assembledCenterMm": [
+        140,
+        148,
+        168
+      ],
+      "blockingTests": [
+        "K-A2"
+      ]
+    },
+    {
+      "code": "C03",
+      "name": "Puli chủ động + bị động + trục băng + TT M4",
+      "status": "CHƯA ĐO",
+      "material": "Puli PETG in 3D (STL) + trục thép + TT M4",
+      "dimensionsMm": "3 puli (Ø tham số ~28 mm) · Khoảng tâm đường băng 420 mm @ 35°",
+      "assembledCenterMm": [
+        140,
+        148,
+        160
+      ],
+      "blockingTests": [
+        "V-3",
+        "K-A2"
+      ]
+    },
+    {
+      "code": "C04",
+      "name": "Thành dẫn hướng băng trái + phải (×2)",
+      "status": "CHỐT",
+      "material": "Mica trong 5 mm cắt laser (hoặc Formex 10 mm)",
+      "dimensionsMm": "2 tấm × Dài ~420 (bao 2 nhánh 235×220) · Cao trên băng 45 mm (≥Ø40)",
+      "assembledCenterMm": [
+        140,
+        148,
+        162
+      ],
+      "blockingTests": [
+        "K-A2"
+      ]
+    },
+    {
+      "code": "C05",
+      "name": "Tấm chặn cong chân băng (Anti-Jam)",
+      "status": "CHỐT",
+      "material": "PETG in 3D (STL) / Formex 10 mm uốn cong",
+      "dimensionsMm": "120 × 44 × 32 · Khe hở tới mặt băng = 4 mm (≤5 mm)",
+      "assembledCenterMm": [
+        140,
+        48,
+        22
+      ],
+      "blockingTests": [
+        "K-A2"
+      ]
+    },
+    {
+      "code": "D01",
+      "name": "Khay chờ chữ U + cữ cơ khí đầy 3/3 (Z=280)",
+      "status": "CHỐT",
+      "material": "Đáy Formex 10 mm + thành Mica trong 5 mm cắt laser",
+      "dimensionsMm": "Dài 150 × Rộng lòng 44 mm/làn (Ø40 + 2 mm/bên) · Cao độ Z=280",
+      "assembledCenterMm": [
+        140,
+        190,
+        294
+      ],
+      "blockingTests": [
+        "K-A2"
+      ]
+    },
+    {
+      "code": "D02",
+      "name": "Cửa đọc S5 (90°, dừng 0,5 s) + Gá TCS3200",
+      "status": "CHỐT",
+      "material": "Tấm chặn Formex 5–10 mm + gá TCS3200 PETG (STL) + SG90 S5",
+      "dimensionsMm": "Tấm chặn 44×38 · Gá TCS3200 44×42×28 (dừng 0,5 s; servo S5 đo V-9)",
+      "assembledCenterMm": [
+        140,
+        120,
+        314
+      ],
+      "blockingTests": [
+        "K-A3",
+        "V-9"
+      ]
+    },
+    {
+      "code": "D03",
+      "name": "Cửa phân luồng S4 (±45° cam / xanh)",
+      "status": "CHỐT",
+      "material": "Tấm gạt Formex 10 mm / PETG (STL) + SG90 S4",
+      "dimensionsMm": "Tấm gạt 10 × 56 × 38 · Xoay ±45° (lối A cam / lối B xanh)",
+      "assembledCenterMm": [
+        140,
+        165,
+        304
+      ],
+      "blockingTests": [
+        "K-A3",
+        "V-9"
+      ]
+    },
+    {
+      "code": "E01",
+      "name": "Đoạn tay vai (L1 = 160 mm, s = 58,0 mm)",
+      "status": "CHỐT",
+      "material": "Formex 10 mm / PETG giàn rỗng nhẹ (cân thật M-m)",
+      "dimensionsMm": "Dài tâm–tâm 160 × 38 × 26 · Vai s = 58,0 mm ∈ [55–60,8] · S1: 0–120°",
+      "assembledCenterMm": [
+        140,
+        58,
+        300
+      ],
+      "blockingTests": [
+        "V-29",
+        "M-m",
+        "K-A4",
+        "T2"
+      ]
+    },
+    {
+      "code": "E02",
+      "name": "Đoạn tay khuỷu (L2 = 140 mm, tổng tầm 300)",
+      "status": "CHỐT",
+      "material": "Formex 10 mm / PETG giàn nhẹ (cân thật M-m)",
+      "dimensionsMm": "Dài tâm–tâm 140 × 30 × 22 · Tổng tầm tay 300 mm · S2: 0–135°",
+      "assembledCenterMm": [
+        140,
+        158,
+        420
+      ],
+      "blockingTests": [
+        "V-29",
+        "M-m",
+        "K-A4",
+        "T2"
+      ]
+    },
+    {
+      "code": "E03",
+      "name": "Kẹp 2 ngón S3 (chọn PA-a: mở 46 mm ≥40, khép Ø10)",
+      "status": "CHƯA ĐO",
+      "material": "Ngón PETG in 3D (STL) + đệm cao su + SG90 S3",
+      "dimensionsMm": "Mở 46 mm (≥40, PA-a tự khóa) · Khép Ø10 (giữ cờ) · Dài ngón [THAM SỐ 52 mm]",
+      "assembledCenterMm": [
+        140,
+        220,
+        360
+      ],
+      "blockingTests": [
+        "K-A5",
+        "T7",
+        "M-m",
+        "M-μ3"
+      ]
+    },
+    {
+      "code": "E04",
+      "name": "Đế vai + 2 gá servo MG996R (S1/S2)",
+      "status": "CHƯA ĐO",
+      "material": "Đế Formex 10 mm cắt laser + 2 gá PETG (STL) + 2× MG996R",
+      "dimensionsMm": "Đế vai 148 × 52 × 75 tại s=58,0 mm, Z=300 (lỗ servo S1/S2 chưa đo V-9)",
+      "assembledCenterMm": [
+        140,
+        58,
+        286
+      ],
+      "blockingTests": [
+        "V-9",
+        "V-29",
+        "K-A4"
+      ]
+    },
+    {
+      "code": "F01",
+      "name": "Cột cờ Ø10 + Lá cờ 2:3 + Đế Ø45 (nạp sẵn)",
+      "status": "CHỐT",
+      "material": "Cột nhựa/gỗ Ø10 + vải/giấy cờ đỏ sao vàng + đế PETG Ø42",
+      "dimensionsMm": "Cột Ø10 × 140 (luật 120–150) · Cờ 90×60 · Tổng nạp ~300, đầu Z=450",
+      "assembledCenterMm": [
+        256,
+        108,
+        315
+      ],
+      "blockingTests": [
+        "V-29",
+        "T2"
+      ]
+    },
+    {
+      "code": "G01",
+      "name": "Mạch ThingBot + Gá rãnh trượt ±15 mm",
+      "status": "CHƯA ĐO",
+      "material": "Mạch ThingBot mua Thing Edges + gá rãnh Mica/PETG (STL)",
+      "dimensionsMm": "Rãnh chỉnh ±15 mm · Tọa độ lắp (X=140, Y=215, Z=178) — mạch chưa đo V-1",
+      "assembledCenterMm": [
+        140,
+        215,
+        178
+      ],
+      "blockingTests": [
+        "V-1",
+        "M-m"
+      ]
+    },
+    {
+      "code": "G02",
+      "name": "Pin 2S (2×18650 ≤9V) + Khay pin PETG",
+      "status": "CHƯA ĐO",
+      "material": "Khay PETG (STL) + 2 cell 18650 chuẩn Ø18×65 + công tắc",
+      "dimensionsMm": "Cell chuẩn Ø18×65 · Tọa độ khay (X=140, Y=230, Z=56) — đo cell & cân M-m",
+      "assembledCenterMm": [
+        140,
+        230,
+        56
+      ],
+      "blockingTests": [
+        "M-m"
+      ]
+    },
+    {
+      "code": "H01",
+      "name": "2 bộ Bánh dẫn động nhựa + Động cơ TT (M1/M2) + Gá TT",
+      "status": "CHƯA ĐO",
+      "material": "Bánh nhựa Ø~65 (cấm gai cứng RC01) + 2× TT M1/M2 + Gá PETG (STL)",
+      "dimensionsMm": "2 bộ (M1/M2) · Kích thước TT (tham khảo cũ 70×22×18), Ø bánh & Y chưa đo",
+      "assembledCenterMm": [
+        140,
+        208,
+        32.5
+      ],
+      "blockingTests": [
+        "V-3",
+        "M-μ1",
+        "K-A6"
+      ]
+    },
+    {
+      "code": "H02",
+      "name": "Bánh phụ / bi cầu giữ thăng bằng (×2)",
+      "status": "CHƯA ĐO",
+      "material": "Nhựa / bi cầu thép mua sẵn",
+      "dimensionsMm": "Ø & vị trí [THAM SỐ ~Ø30 mm, Z gầm ~40 — chưa đo thật theo tải M-m]",
+      "assembledCenterMm": [
+        140,
+        42,
+        15
+      ],
+      "blockingTests": [
+        "M-m",
+        "V-3"
+      ]
+    }
+  ],
+  "laserPlates": [
+    {
+      "code": "A01",
+      "status": "CHỐT",
+      "material": "Formex 10 mm",
+      "sizeMm": "280x280x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 14
+    },
+    {
+      "code": "A02",
+      "status": "CHỐT",
+      "material": "Formex 10 mm",
+      "sizeMm": "280x280x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 10
+    },
+    {
+      "code": "A03",
+      "status": "CHƯA ĐO",
+      "material": "Formex 10 mm",
+      "sizeMm": "280x210x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 7
+    },
+    {
+      "code": "B02",
+      "status": "CHƯA ĐO",
+      "material": "Formex 10 mm",
+      "sizeMm": "50x55x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 3
+    },
+    {
+      "code": "C04",
+      "status": "CHỐT",
+      "material": "Mica trong 5 mm",
+      "sizeMm": "235x220x5",
+      "tolerance": "±0,5 mm",
+      "holesCount": 6
+    },
+    {
+      "code": "C05",
+      "status": "CHỐT",
+      "material": "Formex 10 mm",
+      "sizeMm": "120x52x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 4
+    },
+    {
+      "code": "D01",
+      "status": "CHỐT",
+      "material": "Formex 10 mm",
+      "sizeMm": "140x150x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 5
+    },
+    {
+      "code": "D02",
+      "status": "CHỐT",
+      "material": "Formex 5–10 mm",
+      "sizeMm": "44x38x5",
+      "tolerance": "±0,5 mm",
+      "holesCount": 2
+    },
+    {
+      "code": "D03",
+      "status": "CHỐT",
+      "material": "Formex 10 mm",
+      "sizeMm": "56x38x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 2
+    },
+    {
+      "code": "E01",
+      "status": "CHỐT",
+      "material": "Formex 10 mm",
+      "sizeMm": "186x36x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 4
+    },
+    {
+      "code": "E02",
+      "status": "CHỐT",
+      "material": "Formex 10 mm",
+      "sizeMm": "164x30x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 5
+    },
+    {
+      "code": "E04",
+      "status": "CHƯA ĐO",
+      "material": "Formex 10 mm",
+      "sizeMm": "52x75x10",
+      "tolerance": "±0,5 mm",
+      "holesCount": 3
+    }
+  ],
+  "collisionAndScaleAudit": {
+    "scaleRatio": "1 unit = 1,00 mm",
+    "scaleChecks": [
+      {
+        "label": "Chiều dài khung đáy A01",
+        "expectedMm": 280,
+        "measuredUnits": 280,
+        "pass": true
+      },
+      {
+        "label": "Độ dày tấm Formex A01",
+        "expectedMm": 10,
+        "measuredUnits": 10,
+        "pass": true
+      },
+      {
+        "label": "Đường kính bóng bàn Ø40",
+        "expectedMm": 40,
+        "measuredUnits": 40,
+        "pass": true
+      }
+    ],
+    "levels": [
+      {
+        "explodePct": 0,
+        "pairsChecked": 253,
+        "overlappingPairs": 0,
+        "pairs": []
+      },
+      {
+        "explodePct": 25,
+        "pairsChecked": 253,
+        "overlappingPairs": 0,
+        "pairs": []
+      },
+      {
+        "explodePct": 50,
+        "pairsChecked": 253,
+        "overlappingPairs": 0,
+        "pairs": []
+      },
+      {
+        "explodePct": 75,
+        "pairsChecked": 253,
+        "overlappingPairs": 0,
+        "pairs": []
+      },
+      {
+        "explodePct": 100,
+        "pairsChecked": 253,
+        "overlappingPairs": 0,
+        "pairs": []
+      }
+    ],
+    "elbowSweep": {
+      "samplesChecked": 54,
+      "collisions": 0,
+      "minClearanceMm": 57.1,
+      "pass": true
+    }
+  }
+}

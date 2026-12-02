@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 155 209" width="155mm" height="209mm">
+  <rect x="0" y="0" width="155" height="209" fill="#ffffff" />
+  <text x="60" y="20" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#0f172a">B02 [CHƯA ĐO] — Giá đỡ con lăn chữ L (×2 bên) (Formex 10 mm)</text>
+  <text x="60" y="34" font-family="monospace" font-size="7.2" fill="#475569">Kích thước: 50 × 55 × 10 mm · Dung sai: ±0,5 mm · Gốc (0,0) chân trước-dưới gá chữ L; cắt 2 chiếc</text>
+  <rect x="60" y="44" width="210" height="16" fill="#fef3c7" stroke="#d97706" stroke-width="0.8" />
+       <text x="65" y="54.5" font-family="sans-serif" font-size="6.8" font-weight="700" fill="#92400e">CHỜ ĐO THẬT — CHƯA CẮT: Ø lỗ trục chờ đo ổ bi / khớp nối M3 thật (CG-2).</text>
+
+  <rect x="60" y="72" width="50" height="55"
+    fill="#fef3c7" fill-opacity="0.58" stroke="#0f172a" stroke-width="1.2" stroke-dasharray="6 3" />
+
+  
+  
+      <circle cx="84" cy="97" r="4" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="81" y1="97" x2="87" y2="97" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="84" y1="94" x2="84" y2="100" stroke="#0284c7" stroke-width="0.4" />
+      <text x="90.5" y="95.5" font-size="5.2" fill="#0f172a" font-family="monospace">Trục B01 (chờ đo) (24,30) Ø8</text>
+      <circle cx="72" cy="117" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="69" y1="117" x2="75" y2="117" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="72" y1="114" x2="72" y2="120" stroke="#0284c7" stroke-width="0.4" />
+      <text x="76.1" y="115.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-đế-1 (12,10) Ø3.2</text>
+      <circle cx="98" cy="117" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="95" y1="117" x2="101" y2="117" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="98" y1="114" x2="98" y2="120" stroke="#0284c7" stroke-width="0.4" />
+      <text x="102.1" y="115.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-đế-2 (38,10) Ø3.2</text>
+
+  <circle cx="60" cy="127" r="3" fill="#dc2626" />
+  <text x="56" y="139" font-family="monospace" font-size="7" fill="#dc2626" text-anchor="end">(0,0)</text>
+
+  <line x1="60" y1="149" x2="110" y2="149" stroke="#0f172a" stroke-width="0.8" />
+  <text x="85" y="159" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle">50 mm (tham số)</text>
+
+  <line x1="38" y1="127" x2="38" y2="72" stroke="#0f172a" stroke-width="0.8" />
+  <text x="32" y="99.5" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle" transform="rotate(-90 32 99.5)">55 mm (tham số)</text>
+
+  <text x="60" y="191" font-family="sans-serif" font-size="6.8" fill="#334155">Lắp ráp: Bắt lên mặt trước tấm đáy A01; đỡ trục con lăn B01 tâm Z=45 mm.</text>
+</svg>

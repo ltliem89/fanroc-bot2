@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 245 288" width="245mm" height="288mm">
+  <rect x="0" y="0" width="245" height="288" fill="#ffffff" />
+  <text x="60" y="20" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#0f172a">D01 [CHỐT] — Đáy & Thành khay chờ chữ U (Z=280, dài 150) (Formex 10 mm)</text>
+  <text x="60" y="34" font-family="monospace" font-size="7.2" fill="#475569">Kích thước: 140 × 150 × 10 mm · Dung sai: ±0,5 mm · Gốc (0,0) góc trước-trái khay; lòng mỗi làn 44 mm (Ø40 + 2 mm/bên)</text>
+  
+
+  <rect x="60" y="56" width="140" height="150"
+    fill="#dcfce7" fill-opacity="0.58" stroke="#0f172a" stroke-width="1.2" />
+
+  
+  
+      <circle cx="130" cy="152" r="2" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="127" y1="152" x2="133" y2="152" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="130" y1="149" x2="130" y2="155" stroke="#0284c7" stroke-width="0.4" />
+      <text x="134.5" y="150.5" font-size="5.2" fill="#0f172a" font-family="monospace">Trục cửa S4 (D03) (70,54) Ø4</text>
+      <circle cx="72" cy="191" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="69" y1="191" x2="75" y2="191" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="72" y1="188" x2="72" y2="194" stroke="#0284c7" stroke-width="0.4" />
+      <text x="76.1" y="189.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-FL (12,15) Ø3.2</text>
+      <circle cx="188" cy="191" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="185" y1="191" x2="191" y2="191" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="188" y1="188" x2="188" y2="194" stroke="#0284c7" stroke-width="0.4" />
+      <text x="192.1" y="189.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-FR (128,15) Ø3.2</text>
+      <circle cx="72" cy="71" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="69" y1="71" x2="75" y2="71" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="72" y1="68" x2="72" y2="74" stroke="#0284c7" stroke-width="0.4" />
+      <text x="76.1" y="69.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-RL (12,135) Ø3.2</text>
+      <circle cx="188" cy="71" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="185" y1="71" x2="191" y2="71" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="188" y1="68" x2="188" y2="74" stroke="#0284c7" stroke-width="0.4" />
+      <text x="192.1" y="69.5" font-size="5.2" fill="#0f172a" font-family="monospace">M3-RR (128,135) Ø3.2</text>
+
+  <circle cx="60" cy="206" r="3" fill="#dc2626" />
+  <text x="56" y="218" font-family="monospace" font-size="7" fill="#dc2626" text-anchor="end">(0,0)</text>
+
+  <line x1="60" y1="228" x2="200" y2="228" stroke="#0f172a" stroke-width="0.8" />
+  <text x="130" y="238" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle">140 mm</text>
+
+  <line x1="38" y1="206" x2="38" y2="56" stroke="#0f172a" stroke-width="0.8" />
+  <text x="32" y="131" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle" transform="rotate(-90 32 131)">150 mm</text>
+
+  <text x="60" y="270" font-family="sans-serif" font-size="6.8" fill="#334155">Lắp ráp: Đặt trên đỉnh băng C04 tại Z=280; bắt thành Mica chữ U + cửa đọc D02 + cửa phân luồng D03.</text>
+</svg>

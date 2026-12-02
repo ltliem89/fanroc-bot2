@@ -1,0 +1,338 @@
+solid exported
+	facet normal 1 0 0
+		outer loop
+			vertex -118 104 -118
+			vertex -118 -104 -118
+			vertex -118 104 -134
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex -118 -104 -118
+			vertex -118 -104 -134
+			vertex -118 104 -134
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex -134 104 -134
+			vertex -134 -104 -134
+			vertex -134 104 -118
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex -134 -104 -134
+			vertex -134 -104 -118
+			vertex -134 104 -118
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex -134 104 -134
+			vertex -134 104 -118
+			vertex -118 104 -134
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex -134 104 -118
+			vertex -118 104 -118
+			vertex -118 104 -134
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex -134 -104 -118
+			vertex -134 -104 -134
+			vertex -118 -104 -118
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex -134 -104 -134
+			vertex -118 -104 -134
+			vertex -118 -104 -118
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex -134 104 -118
+			vertex -134 -104 -118
+			vertex -118 104 -118
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex -134 -104 -118
+			vertex -118 -104 -118
+			vertex -118 104 -118
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex -118 104 -134
+			vertex -118 -104 -134
+			vertex -134 104 -134
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex -118 -104 -134
+			vertex -134 -104 -134
+			vertex -134 104 -134
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 134 104 -118
+			vertex 134 -104 -118
+			vertex 134 104 -134
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 134 -104 -118
+			vertex 134 -104 -134
+			vertex 134 104 -134
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 118 104 -134
+			vertex 118 -104 -134
+			vertex 118 104 -118
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 118 -104 -134
+			vertex 118 -104 -118
+			vertex 118 104 -118
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 118 104 -134
+			vertex 118 104 -118
+			vertex 134 104 -134
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 118 104 -118
+			vertex 134 104 -118
+			vertex 134 104 -134
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 118 -104 -118
+			vertex 118 -104 -134
+			vertex 134 -104 -118
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 118 -104 -134
+			vertex 134 -104 -134
+			vertex 134 -104 -118
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 118 104 -118
+			vertex 118 -104 -118
+			vertex 134 104 -118
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 118 -104 -118
+			vertex 134 -104 -118
+			vertex 134 104 -118
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 134 104 -134
+			vertex 134 -104 -134
+			vertex 118 104 -134
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 134 -104 -134
+			vertex 118 -104 -134
+			vertex 118 104 -134
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex -118 104 134
+			vertex -118 -104 134
+			vertex -118 104 118
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex -118 -104 134
+			vertex -118 -104 118
+			vertex -118 104 118
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex -134 104 118
+			vertex -134 -104 118
+			vertex -134 104 134
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex -134 -104 118
+			vertex -134 -104 134
+			vertex -134 104 134
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex -134 104 118
+			vertex -134 104 134
+			vertex -118 104 118
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex -134 104 134
+			vertex -118 104 134
+			vertex -118 104 118
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex -134 -104 134
+			vertex -134 -104 118
+			vertex -118 -104 134
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex -134 -104 118
+			vertex -118 -104 118
+			vertex -118 -104 134
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex -134 104 134
+			vertex -134 -104 134
+			vertex -118 104 134
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex -134 -104 134
+			vertex -118 -104 134
+			vertex -118 104 134
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex -118 104 118
+			vertex -118 -104 118
+			vertex -134 104 118
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex -118 -104 118
+			vertex -134 -104 118
+			vertex -134 104 118
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 134 104 134
+			vertex 134 -104 134
+			vertex 134 104 118
+		endloop
+	endfacet
+	facet normal 1 0 0
+		outer loop
+			vertex 134 -104 134
+			vertex 134 -104 118
+			vertex 134 104 118
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 118 104 118
+			vertex 118 -104 118
+			vertex 118 104 134
+		endloop
+	endfacet
+	facet normal -1 0 0
+		outer loop
+			vertex 118 -104 118
+			vertex 118 -104 134
+			vertex 118 104 134
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 118 104 118
+			vertex 118 104 134
+			vertex 134 104 118
+		endloop
+	endfacet
+	facet normal 0 1 0
+		outer loop
+			vertex 118 104 134
+			vertex 134 104 134
+			vertex 134 104 118
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 118 -104 134
+			vertex 118 -104 118
+			vertex 134 -104 134
+		endloop
+	endfacet
+	facet normal 0 -1 0
+		outer loop
+			vertex 118 -104 118
+			vertex 134 -104 118
+			vertex 134 -104 134
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 118 104 134
+			vertex 118 -104 134
+			vertex 134 104 134
+		endloop
+	endfacet
+	facet normal 0 0 1
+		outer loop
+			vertex 118 -104 134
+			vertex 134 -104 134
+			vertex 134 104 134
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 134 104 118
+			vertex 134 -104 118
+			vertex 118 104 118
+		endloop
+	endfacet
+	facet normal 0 0 -1
+		outer loop
+			vertex 134 -104 118
+			vertex 118 -104 118
+			vertex 118 104 118
+		endloop
+	endfacet
+endsolid exported

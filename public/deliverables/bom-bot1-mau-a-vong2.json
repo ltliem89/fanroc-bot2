@@ -1,0 +1,160 @@
+{
+  "pricedSubtotalVnd": 4084000,
+  "unpricedItemsCount": 2,
+  "items": [
+    {
+      "code": "BOM-01",
+      "partRefs": "G01, H01, B01(M3), C03(M4)",
+      "name": "Bộ mạch ThingBot + Tay cầm PS2 + 4 động cơ TT + 2 bánh dẫn động nhựa",
+      "spec": "Bộ điều khiển bắt buộc FANROC (chỉ mua, không chế — RC01)",
+      "material": "Điện tử + nhựa ABS",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 2999000,
+      "source": "Thing Edges (giá niêm yết công khai)"
+    },
+    {
+      "code": "BOM-02",
+      "partRefs": "E04 (S1/S2)",
+      "name": "Servo MG996R 180° bánh răng kim loại + đĩa nhôm 25T",
+      "spec": "Vai S1 & khuỷu S2 (stall datasheet 9,4 kg·cm @6V — đo thật V-9)",
+      "material": "Kim loại / ABS",
+      "unit": "Cái",
+      "qty": 2,
+      "unitPriceVnd": 85000,
+      "source": "Hshop / NShop VN"
+    },
+    {
+      "code": "BOM-03",
+      "partRefs": "E03 (S3), D03 (S4), D02 (S5)",
+      "name": "Servo SG90 180°",
+      "spec": "Kẹp S3 (chỉ kẹp), cửa phân luồng S4, cửa đọc S5",
+      "material": "Nhựa ABS",
+      "unit": "Cái",
+      "qty": 3,
+      "unitPriceVnd": 28000,
+      "source": "Hshop / NShop VN"
+    },
+    {
+      "code": "BOM-04",
+      "partRefs": "D02",
+      "name": "Module cảm biến màu TCS3200 (GY-31)",
+      "spec": "4 LED trắng + bộ lọc RGB đặt trên cửa dừng S5",
+      "material": "PCB quang học",
+      "unit": "Module",
+      "qty": 1,
+      "unitPriceVnd": 55000,
+      "source": "Hshop VN"
+    },
+    {
+      "code": "BOM-05",
+      "partRefs": "G02",
+      "name": "2 cell pin Li-ion 18650 (≤9V danh định) + công tắc nguồn + đầu nối",
+      "spec": "Đúng 2 cell nối tiếp, cấm hàn trực tiếp cực pin (RE03)",
+      "material": "Li-ion 18650",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 135000,
+      "source": "NShop / Thế Giới IC"
+    },
+    {
+      "code": "BOM-06",
+      "partRefs": "A01, A02, A03, B02, C05, D01, D02, D03, E01, E02, E04",
+      "name": "Tấm Formex PVC dày 10 mm + công cắt laser ±0,5 mm",
+      "spec": "Khổ 600 × 900 mm (cắt mảnh CHỐT trước; mảnh CHƯA ĐO cắt sau khi đo §4)",
+      "material": "Formex 10 mm",
+      "unit": "Tấm + cắt",
+      "qty": 1,
+      "unitPriceVnd": 145000,
+      "source": "Xưởng laser địa phương"
+    },
+    {
+      "code": "BOM-07",
+      "partRefs": "C04, D01 (thành U), D02 (tấm chặn 5 mm)",
+      "name": "Tấm Mica trong suốt dày 5 mm + công cắt laser ±0,5 mm",
+      "spec": "Khổ 400 × 600 mm",
+      "material": "Mica 5 mm",
+      "unit": "Tấm + cắt",
+      "qty": 1,
+      "unitPriceVnd": 130000,
+      "source": "Xưởng laser địa phương"
+    },
+    {
+      "code": "BOM-08",
+      "partRefs": "A04, B01, C02, C03, C05, D02, D03, E03, E04, G01, G02, H01",
+      "name": "Cuộn nhựa in 3D PETG (ước tính ~440 g cho toàn bộ STL)",
+      "spec": "In wall 1,2–1,6 mm, infill 30–50% tùy chi tiết",
+      "material": "PETG 1,75 mm",
+      "unit": "Cuộn 0,5 kg",
+      "qty": 1,
+      "unitPriceVnd": 135000,
+      "source": "3DThinking / Meme3D VN"
+    },
+    {
+      "code": "BOM-09",
+      "partRefs": "C01, B01, E03",
+      "name": "Dây đai cao su băng tải rộng 120 mm + tấm cao su bọc con lăn & đệm kẹp",
+      "spec": "Dài 900 mm khép kín + cao su bám nhẹ (đo dày & μ thực tế M-μ3/K-A2)",
+      "material": "Cao su / vải bố",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 95000,
+      "source": "Chợ Dân Sinh / Shopee cơ khí"
+    },
+    {
+      "code": "BOM-10",
+      "partRefs": "H02",
+      "name": "Bánh phụ / bi cầu giữ thăng bằng (×2)",
+      "spec": "Nhựa / bi cầu Ø~30 mm (chốt Ø theo chiều cao gầm thật H01)",
+      "material": "Thép / nylon",
+      "unit": "Cái",
+      "qty": 2,
+      "unitPriceVnd": 18000,
+      "source": "Hshop VN"
+    },
+    {
+      "code": "BOM-11",
+      "partRefs": "F01",
+      "name": "Cột cờ Ø10 cao 140 mm + lá cờ Quốc kỳ 2:3 (90×60) + đế Ø45",
+      "spec": "Đúng Bảng 4 luật V4",
+      "material": "Nhựa/gỗ + vải",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": 25000,
+      "source": "Văn phòng phẩm / tự hoàn thiện"
+    },
+    {
+      "code": "BOM-12",
+      "partRefs": "Toàn robot (A01..H02)",
+      "name": "Bộ ốc inox M3 chi tiết: M3×8 (20), M3×12 (30), M3×16 (40), M3×20 (24), M3×30 (12) + đai ốc chống trôi (100) + vòng đệm (100) + trụ đồng M3×12 (8) + M2×8 (16)",
+      "spec": "Khớp chính xác số lượng theo trình tự lắp §3.4",
+      "material": "Inox 304 + đồng",
+      "unit": "Bộ đầy đủ",
+      "qty": 1,
+      "unitPriceVnd": 75000,
+      "source": "Cửa hàng bulong inox"
+    },
+    {
+      "code": "BOM-13",
+      "partRefs": "B02, C03",
+      "name": "Trục thép + ổ bi/bạc lót cho con lăn B01 và 3 puli C03",
+      "spec": "Ø trục & mã ổ bi chờ đo khớp nối TT thật (V-3) và đai C01 thật",
+      "material": "Thép trục + ổ bi",
+      "unit": "Bộ",
+      "qty": 1,
+      "unitPriceVnd": null,
+      "source": "chưa có giá — chốt mã ổ bi sau khi đo V-3"
+    },
+    {
+      "code": "BOM-14",
+      "partRefs": "E04 (dự phòng G-P0-04)",
+      "name": "Cặp bánh răng giảm tốc vai 2:1 (chỉ mua nếu cân tay thật M-m > 0,25 kg)",
+      "spec": "Dự phòng theo §2.7 & G-P0-04 nếu tay thật vượt ngưỡng 250 g",
+      "material": "PETG / nhôm",
+      "unit": "Bộ (dự phòng)",
+      "qty": 1,
+      "unitPriceVnd": null,
+      "source": "chưa có giá — chỉ kích hoạt sau khi cân thật M-m"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 385 364" width="385mm" height="364mm">
+  <rect x="0" y="0" width="385" height="364" fill="#ffffff" />
+  <text x="60" y="20" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#0f172a">A03 [CHƯA ĐO] — Tấm hông khung trái + phải (×2) (Formex 10 mm)</text>
+  <text x="60" y="34" font-family="monospace" font-size="7.2" fill="#475569">Kích thước: 280 × 210 × 10 mm · Dung sai: ±0,5 mm · Gốc (0,0) góc trước-dưới tấm; cắt 2 tấm đối xứng</text>
+  <rect x="60" y="44" width="280" height="16" fill="#fef3c7" stroke="#d97706" stroke-width="0.8" />
+       <text x="65" y="54.5" font-family="sans-serif" font-size="6.8" font-weight="700" fill="#92400e">CHỜ ĐO THẬT — CHƯA CẮT: Chiều cao (tham số 210) và tọa độ lỗ trục chờ đo V-3, B02, C03.</text>
+
+  <rect x="60" y="72" width="280" height="210"
+    fill="#fef3c7" fill-opacity="0.58" stroke="#0f172a" stroke-width="1.2" stroke-dasharray="6 3" />
+
+  
+  
+      <circle cx="110" cy="270" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="107" y1="270" x2="113" y2="270" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="110" y1="267" x2="110" y2="273" stroke="#0284c7" stroke-width="0.4" />
+      <text x="114.1" y="268.5" font-size="5.2" fill="#0f172a" font-family="monospace">Đáy-1 (50,12) Ø3.2</text>
+      <circle cx="210" cy="270" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="207" y1="270" x2="213" y2="270" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="210" y1="267" x2="210" y2="273" stroke="#0284c7" stroke-width="0.4" />
+      <text x="214.1" y="268.5" font-size="5.2" fill="#0f172a" font-family="monospace">Đáy-2 (150,12) Ø3.2</text>
+      <circle cx="310" cy="270" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="307" y1="270" x2="313" y2="270" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="310" y1="267" x2="310" y2="273" stroke="#0284c7" stroke-width="0.4" />
+      <text x="314.1" y="268.5" font-size="5.2" fill="#0f172a" font-family="monospace">Đáy-3 (250,12) Ø3.2</text>
+      <circle cx="110" cy="84" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="107" y1="84" x2="113" y2="84" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="110" y1="81" x2="110" y2="87" stroke="#0284c7" stroke-width="0.4" />
+      <text x="114.1" y="82.5" font-size="5.2" fill="#0f172a" font-family="monospace">Nắp-1 (50,198) Ø3.2</text>
+      <circle cx="210" cy="84" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="207" y1="84" x2="213" y2="84" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="210" y1="81" x2="210" y2="87" stroke="#0284c7" stroke-width="0.4" />
+      <text x="214.1" y="82.5" font-size="5.2" fill="#0f172a" font-family="monospace">Nắp-2 (150,198) Ø3.2</text>
+      <circle cx="310" cy="84" r="1.6" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="307" y1="84" x2="313" y2="84" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="310" y1="81" x2="310" y2="87" stroke="#0284c7" stroke-width="0.4" />
+      <text x="314.1" y="82.5" font-size="5.2" fill="#0f172a" font-family="monospace">Nắp-3 (250,198) Ø3.2</text>
+      <circle cx="268" cy="260" r="4" fill="#ffffff" stroke="#0284c7" stroke-width="0.9" />
+      <line x1="265" y1="260" x2="271" y2="260" stroke="#0284c7" stroke-width="0.4" />
+      <line x1="268" y1="257" x2="268" y2="263" stroke="#0284c7" stroke-width="0.4" />
+      <text x="274.5" y="258.5" font-size="5.2" fill="#0f172a" font-family="monospace">Trục TT (V-3) (208,22) Ø8</text>
+
+  <circle cx="60" cy="282" r="3" fill="#dc2626" />
+  <text x="56" y="294" font-family="monospace" font-size="7" fill="#dc2626" text-anchor="end">(0,0)</text>
+
+  <line x1="60" y1="304" x2="340" y2="304" stroke="#0f172a" stroke-width="0.8" />
+  <text x="200" y="314" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle">280 mm (tham số)</text>
+
+  <line x1="38" y1="282" x2="38" y2="72" stroke="#0f172a" stroke-width="0.8" />
+  <text x="32" y="177" font-family="monospace" font-size="8" fill="#0f172a" text-anchor="middle" transform="rotate(-90 32 177)">210 mm (tham số)</text>
+
+  <text x="60" y="346" font-family="sans-serif" font-size="6.8" fill="#334155">Lắp ráp: Bắt vào A01 & A02; lỗ trục H01/B02/C03 để dạng tham số chờ đo thật.</text>
+</svg>

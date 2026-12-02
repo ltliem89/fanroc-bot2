@@ -1,258 +1,338 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bot,
+  FileSpreadsheet,
+  ListChecks,
+  PlayCircle,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  ASSEMBLY_STEPS,
   MATERIAL_LEGEND,
   PARTS_BY_ID,
+  type RobotPartSpec,
   type RobotPose,
 } from './data/robotSpec';
-import { RobotViewport } from './components/RobotViewport';
+import {
+  RobotViewport,
+  type RobotViewportHandle,
+  type SimTelemetry,
+} from './components/RobotViewport';
 import { ControlDock } from './components/ControlDock';
 import { PartInspector } from './components/PartInspector';
 import { AssemblyGuideDrawer } from './components/AssemblyGuideDrawer';
 import { EngineerAssistant } from './components/EngineerAssistant';
+import { DeliverablesModal } from './components/DeliverablesModal';
+import type { CollisionAndScaleReport } from './three/buildRobot';
+import { downloadTextFile } from './utils/exporters';
 
 export default function App() {
-  const [explodePercent, setExplodePercent] = useState(0);
-  const [pose, setPose] = useState<RobotPose>('assembled');
-  const [barrelAngleDeg, setBarrelAngleDeg] = useState(25);
-  const [flagExtended, setFlagExtended] = useState(false);
+  const viewportRef = useRef<RobotViewportHandle>(null);
 
-  // Maximum 4 toggles (§6)
+  const [pose, setPose] = useState<RobotPose>('stowed');
+  const [explodePercent, setExplodePercent] = useState(0);
   const [showDimensions, setShowDimensions] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [micaWireframe, setMicaWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
-
-  // Interactive panels (all closed by default so viewport is 100% unobstructed)
-  const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
-  const [assemblyOpen, setAssemblyOpen] = useState(false);
-  const [assemblyStepLimit, setAssemblyStepLimit] = useState<number | null>(null);
-  const [engineerOpen, setEngineerOpen] = useState(false);
-  const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
-  const [resetCameraTrigger, setResetCameraTrigger] = useState(0);
+  const [resetSignal, setResetSignal] = useState(0);
 
-  // Keyboard shortcut H to toggle Cinema / Zen mode (collapse bottom dock)
+  const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [activeStep, setActiveStep] = useState(1);
+  const [engineerOpen, setEngineerOpen] = useState(false);
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
+  const [deliverablesOpen, setDeliverablesOpen] = useState(false);
+  const [auditReport, setAuditReport] = useState<CollisionAndScaleReport | null>(null);
+
+  // 180s Match Simulation state
+  const [simMode, setSimMode] = useState(false);
+  const [simPlaying, setSimPlaying] = useState(false);
+  const [simSpeed, setSimSpeed] = useState<0.5 | 1 | 2>(1);
+  const [simResetSignal, setSimResetSignal] = useState(0);
+  const [simTelemetry, setSimTelemetry] = useState<SimTelemetry | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+
+  const selectedPart: RobotPartSpec | null = selectedPartId
+    ? PARTS_BY_ID[selectedPartId] ?? null
+    : null;
+
+  const highlightedPartIds = useMemo(() => {
+    if (!guideOpen) return null;
+    const step = ASSEMBLY_STEPS.find((s) => s.step === activeStep);
+    return step ? step.partIds : null;
+  }, [guideOpen, activeStep]);
+
+  const handleSelectPose = useCallback((nextPose: RobotPose) => {
+    setSimMode(false);
+    setSimPlaying(false);
+    setPose(nextPose);
+    if (nextPose === 'exploded') {
+      setExplodePercent(100);
+    } else {
+      setExplodePercent(0);
+    }
+  }, []);
+
+  const handleExplodeChange = useCallback((pct: number) => {
+    setExplodePercent(pct);
+    if (pct > 10) {
+      setPose('exploded');
+    } else if (pct === 0) {
+      setPose('stowed');
+    }
+  }, []);
+
+  const handleToggleSimMode = useCallback(() => {
+    setSimMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setGuideOpen(false);
+        setSelectedPartId(null);
+        setExplodePercent(0);
+        setPose('stowed');
+        setSimPlaying(true);
+        setSimResetSignal((c) => c + 1);
+      } else {
+        setSimPlaying(false);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleOpenDeliverables = useCallback(() => {
+    const report = viewportRef.current?.getCollisionAndScaleReport() ?? null;
+    setAuditReport(report);
+    setDeliverablesOpen(true);
+  }, []);
+
+  const handleExportSTL = useCallback((partId: string) => {
+    const stl = viewportRef.current?.exportPartSTL(partId);
+    if (!stl) return;
+    const spec = PARTS_BY_ID[partId];
+    downloadTextFile(`${spec?.code ?? partId}.stl`, stl, 'model/stl');
+  }, []);
+
+  const handleAskEngineer = useCallback((part: RobotPartSpec) => {
+    setEngineerOpen(true);
+    setPendingPrompt(
+      `Phân tích chi tiết ${part.code} (${part.name}, ${part.material}, ${part.dimensionsMm}) trên Bot 1 Mẫu A: lưu ý gia công, dung sai lắp ghép M3 và rủi ro cần thử thật.`
+    );
+  }, []);
+
+  // Keyboard shortcut 'H' to toggle dock visibility
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
         return;
       }
-      if (e.key === 'h' || e.key === 'H') {
+      if (e.key.toLowerCase() === 'h') {
         setDockCollapsed((prev) => !prev);
-      } else if (e.key === 'Escape') {
-        setSelectedPartId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const handleSelectPose = useCallback((nextPose: RobotPose) => {
-    setPose(nextPose);
-    if (nextPose === 'exploded') {
-      setExplodePercent(100);
-      setFlagExtended(false);
-    } else if (nextPose === 'assembled') {
-      setExplodePercent(0);
-      setBarrelAngleDeg(25);
-    } else if (nextPose === 'load') {
-      setExplodePercent(0);
-      setFlagExtended(false);
-    } else if (nextPose === 'fire') {
-      setExplodePercent(0);
-      setBarrelAngleDeg((prev) => (prev === 45 ? 25 : prev));
-    }
-  }, []);
-
-  const handleExplodeChange = useCallback((pct: number) => {
-    setExplodePercent(pct);
-    if (pct === 0 && pose === 'exploded') {
-      setPose('assembled');
-    } else if (pct === 100) {
-      setPose('exploded');
-    }
-  }, [pose]);
-
-  const handleSelectPart = useCallback((partId: string | null) => {
-    setSelectedPartId(partId);
-    if (partId) {
-      setEngineerOpen(false);
-    }
-  }, []);
-
-  const handleAskEngineerAboutPart = useCallback((partId: string) => {
-    const part = PARTS_BY_ID[partId];
-    if (!part) return;
-    setSelectedPartId(partId);
-    setEngineerOpen(true);
-    setPendingAiPrompt(
-      `Phân tích kỹ thuật chi tiết ${part.code} (${part.name}): kiểm tra dung sai lắp ghép, khe hở va chạm, lưu ý gia công và các lỗi P0 liên quan.`
-    );
-  }, []);
-
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#eef1f5] text-slate-900">
-      {/* Full-bleed 3D CAD Viewport */}
+    <div className="relative h-screen w-screen overflow-hidden bg-[#eef1f5] font-sans text-slate-900">
+      {/* Full-bleed 3D CAD & Simulation Viewport */}
       <RobotViewport
-        explodeTarget={explodePercent / 100}
+        ref={viewportRef}
         pose={pose}
+        explodePercent={explodePercent}
         showDimensions={showDimensions}
         showGrid={showGrid}
         micaWireframe={micaWireframe}
         autoRotate={autoRotate}
         selectedPartId={selectedPartId}
-        assemblyStepLimit={assemblyOpen ? assemblyStepLimit : null}
-        barrelAngleDeg={barrelAngleDeg}
-        flagExtended={flagExtended}
-        onSelectPart={handleSelectPart}
-        resetCameraTrigger={resetCameraTrigger}
+        highlightedPartIds={highlightedPartIds}
+        resetSignal={resetSignal}
+        simMode={simMode}
+        simPlaying={simPlaying}
+        simSpeed={simSpeed}
+        simResetSignal={simResetSignal}
+        onSelectPart={(id) => {
+          setSelectedPartId(id);
+          if (id) setEngineerOpen(false);
+        }}
+        onSimTelemetry={setSimTelemetry}
+        onRecordingChange={setIsRecording}
       />
 
-      {/* Minimal 3-Zone Top Bar (solid rgba, zero pills, zero decorative dots) */}
-      <header className="fixed top-0 left-0 right-0 z-20 flex h-13 items-center justify-between gap-8 border-b border-slate-200/90 bg-white/94 px-5">
-        {/* Zone 1: Single-element brand wordmark */}
-        <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-          ThingBot FANROC
-        </span>
+      {/* Clean 3-Zone Top Navigation Bar */}
+      <header className="fixed left-0 right-0 top-0 z-30 flex h-13 items-center justify-between border-b border-slate-200 bg-white px-4">
+        {/* Zone 1: Brand Title */}
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 className="truncate text-sm font-bold tracking-tight text-slate-900">
+            Bot 1 · ThingBot 01 (Mẫu A)
+          </h1>
+          <span className="hidden text-xs text-slate-500 sm:inline">
+            Vòng 2 · 23 mảnh (12 chốt + 11 chờ đo) · Vai s=58 mm · 1:1 mm
+          </span>
+        </div>
 
-        {/* Zone 2: Clean single-line text navigation links */}
-        <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
+        {/* Zone 2: Primary Actions */}
+        <nav className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggleSimMode}
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              simMode
+                ? 'border-emerald-700 bg-emerald-700 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <PlayCircle className="h-3.5 w-3.5" />
+            Mô phỏng 180s
+          </button>
           <button
             type="button"
             onClick={() => {
-              setAssemblyOpen((prev) => {
-                const next = !prev;
-                if (!next) setAssemblyStepLimit(null);
-                return next;
-              });
+              setSimMode(false);
+              setSimPlaying(false);
+              setGuideOpen((prev) => !prev);
             }}
-            className={`transition-colors hover:text-slate-900 cursor-pointer whitespace-nowrap shrink-0 ${
-              assemblyOpen ? 'text-slate-900 underline underline-offset-4' : ''
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              guideOpen
+                ? 'border-slate-900 bg-slate-900 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
-            Lắp ráp 12 bước
+            <ListChecks className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Lắp ráp 12 bước</span>
           </button>
-
           <button
             type="button"
-            onClick={() => {
-              if (explodePercent > 0) {
-                setExplodePercent(0);
-                setPose('assembled');
-              }
-              setFlagExtended((prev) => !prev);
-            }}
-            className={`transition-colors hover:text-slate-900 cursor-pointer whitespace-nowrap shrink-0 ${
-              flagExtended ? 'text-sky-700 underline underline-offset-4' : ''
-            }`}
+            onClick={handleOpenDeliverables}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            {flagExtended ? 'Thu tay cờ (300 mm)' : 'Vươn tay cờ (500 mm)'}
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Hồ sơ chế tạo</span>
           </button>
-
           <button
             type="button"
-            onClick={() => setResetCameraTrigger((n) => n + 1)}
-            className="transition-colors hover:text-slate-900 cursor-pointer whitespace-nowrap shrink-0"
+            onClick={() => setResetSignal((c) => c + 1)}
+            title="Đặt lại góc nhìn chuẩn"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            Đặt lại góc nhìn
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">Đặt lại góc nhìn</span>
           </button>
         </nav>
 
-        {/* Zone 3: 1 Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setEngineerOpen((prev) => !prev);
-              if (!engineerOpen) setSelectedPartId(null);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-sky-300" />
-            Kỹ sư AI
-          </button>
-        </div>
+        {/* Zone 3: Engineer AI CTA */}
+        <button
+          type="button"
+          onClick={() => {
+            setEngineerOpen((prev) => !prev);
+            setSelectedPartId(null);
+          }}
+          className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+            engineerOpen
+              ? 'bg-orange-600 text-white hover:bg-orange-700'
+              : 'bg-slate-900 text-white hover:bg-slate-800'
+          }`}
+        >
+          <Bot className="h-3.5 w-3.5" />
+          Kỹ sư AI
+        </button>
       </header>
 
-      {/* Compact Material Legend — rendered once in corner (§6) */}
-      {!assemblyOpen && (
-        <div
-          aria-label="Chú giải màu vật liệu"
-          className="fixed bottom-4 left-4 z-10 hidden xl:block rounded-lg border border-slate-200/90 bg-white/92 px-3 py-2.5 shadow-xs"
-        >
-          <div className="mb-1.5 text-[11px] font-semibold text-slate-500">Vật liệu</div>
-          <ul className="space-y-1 text-[11px] text-slate-700">
+      {/* Compact Material Legend (Bottom-Left, hidden when Assembly Drawer is open) */}
+      {!guideOpen && !dockCollapsed && (
+        <div className="pointer-events-none fixed bottom-24 left-4 z-20 hidden rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-sm xl:block">
+          <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            Vật liệu · Tỉ lệ 1 unit = 1 mm
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
             {MATERIAL_LEGEND.map((item) => (
-              <li key={item.key} className="flex items-center gap-2 whitespace-nowrap">
+              <div key={item.key} className="flex items-center gap-1.5 text-[11px] text-slate-700">
                 <span
-                  className="inline-block h-2.5 w-2.5 rounded-[3px] shrink-0"
+                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-[2px]"
                   style={{
                     backgroundColor: item.swatch,
-                    border: item.border ? `1px solid ${item.border}` : '1px solid rgba(15,23,42,0.14)',
+                    border: `1px solid ${item.border ?? '#cbd5e1'}`,
                   }}
                 />
                 <span>{item.label}</span>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       )}
 
-      {/* Part Inspector Drawer (ONLY shown when a part is clicked per §6) */}
-      {!engineerOpen && (
-        <PartInspector
-          partId={selectedPartId}
-          onClose={() => setSelectedPartId(null)}
-          onAskEngineer={handleAskEngineerAboutPart}
-        />
-      )}
-
-      {/* 12-Step Assembly Sequence Drawer */}
+      {/* Assembly 12-Step Drawer */}
       <AssemblyGuideDrawer
-        open={assemblyOpen}
-        activeStep={assemblyStepLimit}
-        onSelectStep={(step) => {
-          setAssemblyStepLimit(step);
-          if (explodePercent > 0) {
-            setExplodePercent(0);
-            setPose('assembled');
-          }
-        }}
-        onClose={() => {
-          setAssemblyOpen(false);
-          setAssemblyStepLimit(null);
-        }}
+        open={guideOpen}
+        activeStep={activeStep}
+        onSelectStep={setActiveStep}
+        onClose={() => setGuideOpen(false)}
       />
 
-      {/* Gemini Engineering Assistant Drawer */}
+      {/* Selected Part Technical Inspector */}
+      <PartInspector
+        part={selectedPart}
+        onClose={() => setSelectedPartId(null)}
+        onAskEngineer={handleAskEngineer}
+        onDownloadSTL={(part) => handleExportSTL(part.id)}
+      />
+
+      {/* Engineer AI Side Panel */}
       <EngineerAssistant
         open={engineerOpen}
-        selectedPartId={selectedPartId}
-        pendingPrompt={pendingAiPrompt}
-        onClearPendingPrompt={() => setPendingAiPrompt(null)}
         onClose={() => setEngineerOpen(false)}
+        contextPart={selectedPart}
+        pendingPrompt={pendingPrompt}
+        onClearPendingPrompt={() => setPendingPrompt(null)}
       />
 
-      {/* Collapsible Bottom Control Dock */}
+      {/* Bottom Collapsible Control & 180s Simulation Dock */}
       <ControlDock
         collapsed={dockCollapsed}
-        onToggleCollapse={() => setDockCollapsed((prev) => !prev)}
-        explodePercent={explodePercent}
-        onExplodeChange={handleExplodeChange}
+        onToggleCollapsed={() => setDockCollapsed((p) => !p)}
         pose={pose}
         onSelectPose={handleSelectPose}
-        barrelAngleDeg={barrelAngleDeg}
-        onBarrelAngleChange={setBarrelAngleDeg}
+        explodePercent={explodePercent}
+        onExplodeChange={handleExplodeChange}
         showDimensions={showDimensions}
-        onToggleDimensions={() => setShowDimensions((prev) => !prev)}
+        onToggleDimensions={() => setShowDimensions((p) => !p)}
         showGrid={showGrid}
-        onToggleGrid={() => setShowGrid((prev) => !prev)}
+        onToggleGrid={() => setShowGrid((p) => !p)}
         micaWireframe={micaWireframe}
-        onToggleMicaWireframe={() => setMicaWireframe((prev) => !prev)}
+        onToggleMicaWireframe={() => setMicaWireframe((p) => !p)}
         autoRotate={autoRotate}
-        onToggleAutoRotate={() => setAutoRotate((prev) => !prev)}
+        onToggleAutoRotate={() => setAutoRotate((p) => !p)}
+        simMode={simMode}
+        simPlaying={simPlaying}
+        simSpeed={simSpeed}
+        simTelemetry={simTelemetry}
+        onToggleSimPlaying={() => setSimPlaying((p) => !p)}
+        onChangeSimSpeed={setSimSpeed}
+        onResetSim={() => {
+          setSimResetSignal((c) => c + 1);
+          setSimPlaying(true);
+        }}
+        isRecording={isRecording}
+        onToggleRecording={() => {
+          viewportRef.current?.toggleRecording();
+        }}
+      />
+
+      {/* Manufacturing Deliverables & Audit Modal (R01, Ports, Collision, DXF/SVG, STL, BOM, K-A1..A6) */}
+      <DeliverablesModal
+        open={deliverablesOpen}
+        onClose={() => setDeliverablesOpen(false)}
+        auditReport={auditReport}
+        onExportSTL={handleExportSTL}
+        onFocusPart={(partId) => {
+          setSimMode(false);
+          setSelectedPartId(partId);
+        }}
       />
     </div>
   );
