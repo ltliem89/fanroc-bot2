@@ -185,10 +185,10 @@ function createThingBotPcbTexture(maxAnisotropy: number): THREE.CanvasTexture {
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('THINGBOT 01', 150, 74);
+  ctx.fillText('THINGBOT 02', 150, 74);
   ctx.font = '600 15px "JetBrains Mono", monospace';
   ctx.fillStyle = '#dcfce7';
-  ctx.fillText('FANROC MAU A · 4 TT + 5 SERVO', 112, 98);
+  ctx.fillText('FANROC MAU B · 4 TT + 4 SERVO · S5 DU PHONG', 112, 98);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 16px "JetBrains Mono", monospace';

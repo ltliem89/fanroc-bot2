@@ -36,7 +36,7 @@ import {
   generatePlateSVG,
 } from '../utils/exporters';
 
-type ModalTab = 'parts23' | 'audit' | 'laser' | 'stl' | 'bom' | 'tests';
+type ModalTab = 'parts24' | 'audit' | 'laser' | 'stl' | 'bom' | 'tests';
 
 interface DeliverablesModalProps {
   open: boolean;
@@ -55,7 +55,7 @@ export function DeliverablesModal({
   onExportSTL,
   onFocusPart,
 }: DeliverablesModalProps) {
-  const [tab, setTab] = useState<ModalTab>('parts23');
+  const [tab, setTab] = useState<ModalTab>('parts24');
   const [partFilter, setPartFilter] = useState<'ALL' | 'CHỐT' | 'CHƯA ĐO'>('ALL');
   const [selectedPlateCode, setSelectedPlateCode] = useState<string>(LASER_PLATE_DRAWINGS[0].code);
 
@@ -80,12 +80,12 @@ export function DeliverablesModal({
   if (!open) return null;
 
   const tabs: { id: ModalTab; label: string; icon: typeof ShieldCheck }[] = [
-    { id: 'parts23', label: `23 mảnh (§1)`, icon: Boxes },
+    { id: 'parts24', label: `24 mảnh (§1)`, icon: Boxes },
     { id: 'audit', label: 'R01, Tay & Cổng', icon: ShieldCheck },
-    { id: 'laser', label: 'Laser DXF/SVG (12)', icon: Layers },
+    { id: 'laser', label: `Laser DXF/SVG (${LASER_PLATE_DRAWINGS.length})`, icon: Layers },
     { id: 'stl', label: `PETG STL (${petgParts.length})`, icon: FileCode },
     { id: 'bom', label: 'BOM (CG-5)', icon: Table2 },
-    { id: 'tests', label: '14 Phép đo (§4)', icon: FlaskConical },
+    { id: 'tests', label: `${BENCH_TEST_ROWS.length} Phép đo (§4)`, icon: FlaskConical },
   ];
 
   return (
@@ -93,18 +93,18 @@ export function DeliverablesModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Hồ sơ chế tạo Lệnh 02 Bot 1 Mẫu A"
+      aria-label="Hồ sơ chế tạo Lệnh 02 Bot 2 Mẫu B"
     >
       <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Hồ sơ chế tạo Vòng 2 (Lệnh 02) · Bot 1 "ThingBot 01" — Mẫu A
+              Hồ sơ chế tạo Vòng 2 (Lệnh 02) · Bot 2 "ThingBot 02" — Mẫu B
             </h2>
             <p className="text-xs text-slate-500">
-              23 mảnh thống nhất ({PART_STATUS_SUMMARY.chot} CHỐT + {PART_STATUS_SUMMARY.chuaDo}{' '}
-              CHƯA ĐO tham số) · Vai s=58,0 mm · Cờ 484,5 mm (biên 15,5 mm) · Tỉ lệ 1:1 mm
+              24 mảnh thống nhất ({PART_STATUS_SUMMARY.chot} CHỐT + {PART_STATUS_SUMMARY.chuaDo}{' '}
+              CHƯA ĐO tham số) · Trục tháp Z=321 mm · Cờ 498,5 mm (biên 1,5 mm) · Tỉ lệ 1:1 mm
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -112,7 +112,7 @@ export function DeliverablesModal({
               type="button"
               onClick={() =>
                 downloadTextFile(
-                  'bot1-mau-a-vong2-ho-so-kiem-dinh.json',
+                  'bot2-mau-b-vong2-ho-so-kiem-dinh.json',
                   generateAuditBundleJSON(),
                   'application/json'
                 )
@@ -158,13 +158,13 @@ export function DeliverablesModal({
 
         {/* Tab body */}
         <div className="flex-1 overflow-y-auto p-5">
-          {/* === TAB 1: BẢNG 23 MẢNH §1 === */}
-          {tab === 'parts23' && (
+          {/* === TAB 1: BẢNG 24 MẢNH §1 === */}
+          {tab === 'parts24' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Bảng 23 mảnh ghép thống nhất (§1 — 1 mã dùng chung 3D, Laser, STL, BOM, Lắp ráp)
+                    Bảng 24 mảnh ghép thống nhất (§1 — 1 mã dùng chung 3D, Laser, STL, BOM, Lắp ráp)
                   </h3>
                   <p className="text-xs text-slate-500">
                     Mảnh CHƯA ĐO để dạng tham số chờ đo thật theo §4 (CG-2), không tự chốt số bịa.
@@ -295,14 +295,23 @@ export function DeliverablesModal({
                           <td className="px-3 py-2 font-mono tabular-nums">{row.heightZ} mm</td>
                           <td
                             className={`px-3 py-2 font-mono tabular-nums font-bold ${
-                              row.status === 'CÓ ĐIỀU KIỆN' ? 'text-amber-700' : 'text-emerald-700'
+                              row.status === 'VI PHẠM'
+                                ? 'text-red-700'
+                                : row.status === 'CÓ ĐIỀU KIỆN'
+                                  ? 'text-amber-700'
+                                  : 'text-emerald-700'
                             }`}
                           >
-                            +{row.marginMm} ({row.worstMarginMm})
+                            {row.marginMm >= 0 ? '+' : ''}
+                            {row.marginMm} ({row.worstMarginMm})
                           </td>
                           <td
                             className={`px-3 py-2 font-mono font-bold ${
-                              row.status === 'CÓ ĐIỀU KIỆN' ? 'text-amber-700' : 'text-emerald-700'
+                              row.status === 'VI PHẠM'
+                                ? 'text-red-700'
+                                : row.status === 'CÓ ĐIỀU KIỆN'
+                                  ? 'text-amber-700'
+                                  : 'text-emerald-700'
                             }`}
                           >
                             {row.status}
@@ -341,7 +350,7 @@ export function DeliverablesModal({
 
                   <div className="rounded-lg border border-slate-200 p-4">
                     <h3 className="text-xs font-bold text-slate-900">
-                      2b. Quét xuyên nhau 23 mảnh (0%–100%)
+                      2b. Quét xuyên nhau 24 mảnh (0%–100%)
                     </h3>
                     <div className="mt-2.5 grid grid-cols-5 gap-1.5">
                       {auditReport.levels.map((lvl) => (
@@ -370,20 +379,52 @@ export function DeliverablesModal({
 
                   <div className="rounded-lg border border-slate-200 p-4">
                     <h3 className="text-xs font-bold text-slate-900">
-                      2c. Quét quỹ đạo khuỷu tay (A-H5)
+                      2c. Quét quỹ đạo tháp xoay R01 (S-P0-05)
                     </h3>
                     <p className="mt-1 text-[11px] text-slate-600">
-                      Quét {auditReport.elbowSweep.samplesChecked} góc S1 (16°–122°) phía trên khay
-                      D01 & nắp A02:
+                      Quét {auditReport.turretSweep.samplesChecked} góc yaw 0–180° ở elev làm
+                      việc thấp nhất (−20,2°, tư thế chờ/cắm cờ): vi phạm khi CẢ 2 chiều bao hình
+                      &gt;300 mm (luật cho mở rộng MỘT chiều tới 500 mm).
                     </p>
-                    <div className="mt-2 flex items-center justify-between font-mono text-xs">
-                      <span className="font-bold text-emerald-700">
-                        {auditReport.elbowSweep.collisions} va chạm [
-                        {auditReport.elbowSweep.pass ? 'ĐẠT' : 'KẸT'}]
-                      </span>
-                      <span className="tabular-nums text-slate-700">
-                        Khe min: +{auditReport.elbowSweep.minClearanceMm} mm
-                      </span>
+                    <div className="mt-2 space-y-1 font-mono text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-700">
+                          Tay duỗi ngang —{' '}
+                          {auditReport.turretSweep.violationRangeDeg
+                            ? `${auditReport.turretSweep.violationRangeDeg[0].toFixed(1)}°–${auditReport.turretSweep.violationRangeDeg[1].toFixed(1)}°`
+                            : 'không vi phạm'}
+                        </span>
+                        <span className="font-bold text-red-700">
+                          {auditReport.turretSweep.lowElevViolations} vi phạm [CẤM — liên động
+                          DR-3]
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-700">Tay dựng ≥66,4° (được xoay)</span>
+                        <span
+                          className={`font-bold ${
+                            auditReport.turretSweep.raisedElevViolations === 0
+                              ? 'text-emerald-700'
+                              : 'text-red-700'
+                          }`}
+                        >
+                          {auditReport.turretSweep.raisedElevViolations} vi phạm [
+                          {auditReport.turretSweep.raisedElevViolations === 0 ? 'ĐẠT' : 'KẸT'}]
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-700">Tay gập chéo −58° (được xoay)</span>
+                        <span
+                          className={`font-bold ${
+                            auditReport.turretSweep.foldedViolations === 0
+                              ? 'text-emerald-700'
+                              : 'text-red-700'
+                          }`}
+                        >
+                          {auditReport.turretSweep.foldedViolations} vi phạm [
+                          {auditReport.turretSweep.foldedViolations === 0 ? 'ĐẠT' : 'KẸT'}]
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </section>
@@ -393,7 +434,7 @@ export function DeliverablesModal({
               <section className="grid gap-4 lg:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 p-4">
                   <h3 className="text-sm font-bold text-slate-900">
-                    3. Bảng khối lượng từng đoạn tay & CoG (ngưỡng ≤ 250 g · G-P0-04)
+                    3. Bảng khối lượng tháp + tay & CoG (ngưỡng ≤ 0,50 kg)
                   </h3>
                   <table className="mt-2 w-full text-left text-xs">
                     <thead className="border-b border-slate-200 text-slate-500">
@@ -429,7 +470,7 @@ export function DeliverablesModal({
                           {ARM_MASS_SUMMARY.totalEstMassG} / {ARM_MASS_SUMMARY.limitMassG} g
                         </td>
                         <td className="py-2 text-right font-mono text-[11px] text-slate-500">
-                          ≤0,25 kg
+                          ≤0,50 kg
                         </td>
                       </tr>
                     </tfoot>
@@ -442,7 +483,7 @@ export function DeliverablesModal({
                 <div className="space-y-4">
                   <div className="rounded-lg border border-slate-200 p-4">
                     <h3 className="text-sm font-bold text-slate-900">
-                      4. Tọa độ Pin 2S (G02) & Mạch ThingBot (G01) theo CoG
+                      4. Tọa độ Pin 2S (B21) & Mạch ThingBot (B20) theo CoG
                     </h3>
                     <div className="mt-2 space-y-2.5 text-xs">
                       {ELECTRONICS_COG_ROWS.map((e) => (
@@ -489,7 +530,7 @@ export function DeliverablesModal({
               {/* Port Budget Table */}
               <section>
                 <h3 className="text-sm font-bold text-slate-900">
-                  6. Ngân sách cổng mạch ThingBot (đúng 4 TT + 5 Servo · 0 thừa · RE02/RE05)
+                  6. Ngân sách cổng mạch ThingBot (4 TT + 4 Servo · S5 dự phòng trống)
                 </h3>
                 <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
                   <table className="w-full text-left text-xs">
@@ -550,7 +591,7 @@ export function DeliverablesModal({
             </div>
           )}
 
-          {/* === TAB 3: LASER DXF / SVG (12 TẤM PHẲNG) === */}
+          {/* === TAB 3: LASER DXF / SVG (8 TẤM PHẲNG) === */}
           {tab === 'laser' && (
             <div className="grid gap-5 lg:grid-cols-[270px_1fr]">
               <div className="space-y-1.5">
@@ -752,7 +793,7 @@ export function DeliverablesModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Bảng vật tư BOM ánh xạ đủ 23 mã + ốc M3 (§3.3 · CG-5)
+                    Bảng vật tư BOM ánh xạ đủ 24 mã + ốc M3 (§3.3 · CG-5)
                   </h3>
                   <p className="text-xs text-slate-500">
                     Món phụ thuộc phép đo thật ghi rõ &quot;chưa có giá&quot; — KHÔNG chốt tổng tuyệt
@@ -763,7 +804,7 @@ export function DeliverablesModal({
                   type="button"
                   onClick={() =>
                     downloadTextFile(
-                      'bom-bot1-mau-a-vong2.csv',
+                      'bom-bot2-mau-b-vong2.csv',
                       generateBomCSV(),
                       'text/csv;charset=utf-8'
                     )
@@ -780,7 +821,7 @@ export function DeliverablesModal({
                   <thead className="bg-slate-50 text-slate-600">
                     <tr className="border-b border-slate-200">
                       <th className="px-3 py-2 font-semibold">Mã BOM</th>
-                      <th className="px-3 py-2 font-semibold">Ánh xạ 23 mã</th>
+                      <th className="px-3 py-2 font-semibold">Ánh xạ 24 mã</th>
                       <th className="px-3 py-2 font-semibold">Hạng mục & Quy cách</th>
                       <th className="px-3 py-2 text-right font-semibold">SL</th>
                       <th className="px-3 py-2 text-right font-semibold">Đơn giá</th>
@@ -843,12 +884,12 @@ export function DeliverablesModal({
             </div>
           )}
 
-          {/* === TAB 6: 14 PHÉP ĐO & THỬ §4 === */}
+          {/* === TAB 6: 15 PHÉP ĐO & THỬ §4 === */}
           {tab === 'tests' && (
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  14 Phép đo & Phép thử vật lý bắt buộc trước khi cắt hàng loạt (§4 · CG-2, CG-7)
+                  {BENCH_TEST_ROWS.length} Phép đo & Phép thử vật lý bắt buộc trước khi cắt hàng loạt (§4 · CG-2, CG-7)
                 </h3>
                 <p className="text-xs text-slate-500">
                   Mọi hạng mục phụ thuộc phần cứng & sân thật đều ghi trung thực &quot;Chưa xác định

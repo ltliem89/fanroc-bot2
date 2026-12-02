@@ -117,7 +117,7 @@ export default function App() {
   const handleAskEngineer = useCallback((part: RobotPartSpec) => {
     setEngineerOpen(true);
     setPendingPrompt(
-      `Phân tích chi tiết ${part.code} (${part.name}, ${part.material}, ${part.dimensionsMm}) trên Bot 1 Mẫu A: lưu ý gia công, dung sai lắp ghép M3 và rủi ro cần thử thật.`
+      `Phân tích chi tiết ${part.code} (${part.name}, ${part.material}, ${part.dimensionsMm}) trên Bot 2 Mẫu B: lưu ý gia công, dung sai lắp ghép M3 và rủi ro cần thử thật.`
     );
   }, []);
 
@@ -169,10 +169,10 @@ export default function App() {
         {/* Zone 1: Brand Title */}
         <div className="flex items-center gap-3 min-w-0">
           <h1 className="truncate text-sm font-bold tracking-tight text-slate-900">
-            Bot 1 · ThingBot 01 (Mẫu A)
+            Bot 2 · ThingBot 02 (Mẫu B)
           </h1>
           <span className="hidden text-xs text-slate-500 sm:inline">
-            Vòng 2 · 23 mảnh (12 chốt + 11 chờ đo) · Vai s=58 mm · 1:1 mm
+            Vòng 2 · 24 mảnh (12 chốt + 12 chờ đo) · Vít Ø50/ống Ø56 · Tháp ±180° · 1:1 mm
           </span>
         </div>
 
@@ -323,7 +323,7 @@ export default function App() {
         }}
       />
 
-      {/* Manufacturing Deliverables & Audit Modal (R01, Ports, Collision, DXF/SVG, STL, BOM, K-A1..A6) */}
+      {/* Manufacturing Deliverables & Audit Modal (R01, Ports, Collision, DXF/SVG, STL, BOM, K-B1..B6) */}
       <DeliverablesModal
         open={deliverablesOpen}
         onClose={() => setDeliverablesOpen(false)}

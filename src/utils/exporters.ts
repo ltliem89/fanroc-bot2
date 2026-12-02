@@ -181,7 +181,7 @@ export function exportObject3DToSTL(obj: THREE.Object3D): string {
 export function generateBomCSV(): string {
   const headers = [
     'Ma_BOM',
-    'Ma_manh_23',
+    'Ma_manh_24',
     'Ten_hang_muc',
     'Quy_cach',
     'Vat_lieu',
@@ -215,7 +215,7 @@ export function generateBomCSV(): string {
 export function generateAuditBundleJSON(): string {
   return JSON.stringify(
     {
-      project: 'Bot 1 — ThingBot 01 · Mẫu A (Lệnh Cải Tiến 02 — Vòng 2)',
+      project: 'Bot 2 — ThingBot 02 · Mẫu B (Lệnh Cải Tiến 02 — Vòng 2)',
       scale: '1 unit = 1 mm',
       partSummary: PART_STATUS_SUMMARY,
       changelogV1ToV2: CHANGELOG_V2,
@@ -231,7 +231,7 @@ export function generateAuditBundleJSON(): string {
         cg5Note: 'Không chốt tổng tuyệt đối khi còn món ghi "chưa có giá"',
       },
       bomItems: BOM_ITEMS,
-      parts23: ROBOT_PARTS.map((p) => ({
+      parts24: ROBOT_PARTS.map((p) => ({
         code: p.code,
         name: p.name,
         status: p.status,

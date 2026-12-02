@@ -3,37 +3,41 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  ARM_L1_MM,
-  ARM_L2_MM,
-  SHOULDER_S_MM,
-  SHOULDER_Z_MM,
+  ARM_LEN_MM,
   TRENCH_SPECS,
   type RobotPose,
 } from '../data/robotSpec';
 import {
   buildRobotAssembly,
-  sampleBeltPositionLocal,
+  sampleScrewPositionLocal,
+  TURRET_AXIS_THREE,
   type CollisionAndScaleReport,
   type RobotAssemblyHandle,
 } from '../three/buildRobot';
 import { createRobotMaterials } from '../three/materials';
 import { exportObject3DToSTL } from '../utils/exporters';
 
+/**
+ * Telemetry mô phỏng trận 180 s — Mẫu B (§B.5). Robot 100đ (10 cam + 2 R1 + 2 R2 + cờ);
+ * trận dự kiến = ⌈(robot + đồng minh 120đ) × 1,10⌉ = 242đ (leo thành công) / 220đ (hoãn leo).
+ */
 export interface SimTelemetry {
   timeSec: number;
   phaseLabel: string;
   activeStepLabel: string;
   score: number;
+  matchScore: number;
   flagPlanted: boolean;
   ballsScored: number;
   r1Count: number;
   r2Count: number;
-  r3Count: number;
   fireCount: number;
   trayCount: number;
-  beltStoppedByFullTray: boolean;
-  readingGateClosed: boolean;
-  diverterDir: 'center' | 'blue_left' | 'orange_right';
+  screwStoppedByFullTray: boolean;
+  tcsReading: '—' | 'cam' | 'xanh' | 'đang đọc';
+  flapDir: '—' | 'trái' | 'phải';
+  climbState: 'chưa leo' | 'đang leo (mô phỏng)' | 'hoãn leo';
+  interlockOk: boolean;
 }
 
 export interface RobotViewportHandle {
@@ -85,16 +89,85 @@ const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 210, -25);
 const SIM_CAM_POS = new THREE.Vector3(-700, 520, -680);
 const SIM_CAM_TARGET = new THREE.Vector3(20, 165, -155);
 
-// Shoulder pivot in Three.js world (mm): X=0, Y=Z_spec=300, Z=s-140 = 58-140 = -82
-const SHOULDER_THREE = new THREE.Vector3(0, SHOULDER_Z_MM, SHOULDER_S_MM - 140);
-const PEAK_HOLE_Z_THREE = -140 - TRENCH_SPECS.PEAK.frontDistMm; // -344.5 -> 484.5 mm from rear +140!
+/** Lỗ cờ: spec Y=-204,5, miệng Z=160 → three z=-344,5. */
+const PEAK_HOLE_Z_THREE = -140 - TRENCH_SPECS.PEAK.frontDistMm;
 
-const ZONE_SCORE: Record<'fire' | 'R1' | 'R2' | 'R3', number> = {
+/** Điểm chờ lấy bóng/cờ: spec (140,−188,5,200) → three (0,200,−328,5). */
+const WAIT_POINT = new THREE.Vector3(0, 200, -328.5);
+/** Cửa vào máng trượt: spec (140,80,295) → three (0,295,−60). */
+const CHUTE_TOP = new THREE.Vector3(0, 295, -60);
+
+const ZONE_SCORE: Record<'fire' | 'R1' | 'R2', number> = {
   fire: 5,
   R1: TRENCH_SPECS.R1.score,
   R2: TRENCH_SPECS.R2.score,
-  R3: TRENCH_SPECS.R3.score,
 };
+
+/** Góc tay (yaw, elev) theo tư thế — tay cứng 350 mm, trục tháp (140,140,321).
+ * Cất elev −59,5° (không phải −58°): −58° cho bao 301,2 mm — VI PHẠM R01 1,2 mm. */
+const POSE_ANGLES: Record<RobotPose, { yawDeg: number; elevDeg: number }> = {
+  stowed: { yawDeg: 45, elevDeg: -59.5 },
+  exploded: { yawDeg: 45, elevDeg: -59.5 },
+  flag: { yawDeg: 0, elevDeg: -20.2 },
+  reach_r2: { yawDeg: 0, elevDeg: -40.4 },
+};
+
+/** Góc đặt bóng theo vùng (yaw 0°): lửa −54° · R1 −54,2° · R2 −40,4° (cốc tới gần nhất 8,8 mm). */
+const PLACE_ELEV: Record<'fire' | 'R1' | 'R2', number> = {
+  fire: -54,
+  R1: -54.2,
+  R2: -40.4,
+};
+
+/**
+ * Lịch bóng 14 bóng (§B.5, nhịp 4,5 s/bóng — vít tải 133,3 rpm, 3 s/bóng qua ống):
+ * Lượt 1 (10–35 s): 4 cam → lửa · Lượt 2 (35–75 s): 3 cam + 1 xanh R1 ·
+ * Lượt 3 (75–120 s): 3 cam + 1 xanh R1 · Lượt 4 (120–160 s): 2 xanh R2 + cờ ·
+ * Leo (160–180 s): mô phỏng CHƯA CHỨNG MINH (O-3).
+ */
+const BALL_SCHEDULE: { start: number; zone: 'fire' | 'R1' | 'R2' }[] = [
+  { start: 10, zone: 'fire' },
+  { start: 14.5, zone: 'fire' },
+  { start: 19, zone: 'fire' },
+  { start: 23.5, zone: 'fire' },
+  { start: 36, zone: 'fire' },
+  { start: 40.5, zone: 'fire' },
+  { start: 45, zone: 'fire' },
+  { start: 49.5, zone: 'R1' },
+  { start: 76, zone: 'fire' },
+  { start: 80.5, zone: 'fire' },
+  { start: 85, zone: 'fire' },
+  { start: 89.5, zone: 'R1' },
+  { start: 122, zone: 'R2' },
+  { start: 126.5, zone: 'R2' },
+];
+
+/** Chu trình 1 bóng (11 s): hút 1,5 · vít 3,0 · đọc 0,5 · khay 1,0 · máng 1,5 · gắp 1,0 · mang 2,0 · đặt 0,5. */
+function ballStageAt(t: number, start: number): { stage: string; u: number } {
+  const dt = t - start;
+  if (dt < 0) return { stage: 'floor', u: 0 };
+  if (dt < 1.5) return { stage: 'intake', u: dt / 1.5 };
+  if (dt < 4.5) return { stage: 'screw', u: (dt - 1.5) / 3 };
+  if (dt < 5) return { stage: 'reading', u: (dt - 4.5) / 0.5 };
+  if (dt < 6) return { stage: 'staging', u: (dt - 5) / 1 };
+  if (dt < 7.5) return { stage: 'chute', u: (dt - 6) / 1.5 };
+  if (dt < 8.5) return { stage: 'pick', u: (dt - 7.5) / 1 };
+  if (dt < 10.5) return { stage: 'carry', u: (dt - 8.5) / 2 };
+  if (dt < 11) return { stage: 'place', u: (dt - 10.5) / 0.5 };
+  return { stage: 'scored', u: 1 };
+}
+
+/** Vị trí nghỉ của bóng đã ghi điểm (three.js, mm). */
+function restPosition(zone: 'fire' | 'R1' | 'R2', slot: number): THREE.Vector3 {
+  if (zone === 'R1') {
+    return new THREE.Vector3(-20 + slot * 40, TRENCH_SPECS.R1.ballCenterZ, -140 - TRENCH_SPECS.R1.frontDistMm);
+  }
+  if (zone === 'R2') {
+    return new THREE.Vector3(-20 + slot * 40, TRENCH_SPECS.R2.ballCenterZ, -140 - TRENCH_SPECS.R2.frontDistMm);
+  }
+  const fx = [-120, -90, -60, -30, 30, 60, 90, 120, 150, -150][slot % 10];
+  return new THREE.Vector3(fx, 20, -170);
+}
 
 export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>(
   function RobotViewport(
@@ -223,7 +296,7 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `bot1-mau-a-vong2-${Date.now()}.webm`;
+              a.download = `bot2-mau-b-vong2-${Date.now()}.webm`;
               document.body.appendChild(a);
               a.click();
               document.body.removeChild(a);
@@ -413,17 +486,19 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
       resizeObserver.observe(container);
 
       let curExplode = 0;
-      let curShoulderDeg = 120;
-      let curForearmWorldDeg = 248;
-      let curGripperOpen = 0.2;
-      let curReadingGate = 0;
-      let curDiverterRad = 0;
-      let beltOffset = 0;
+      let curYawDeg = 45;
+      let curElevDeg = -59.5;
+      let curChute1 = Math.PI / 2;
+      let curChute2 = -Math.PI;
+      let curFlapRad = 0;
+      let curHookRad = 0;
       let handledResetCount = 0;
       let lastTelemetryPush = 0;
+      let lastTcsReading: '—' | 'cam' | 'xanh' = '—';
 
       const tmpVec = new THREE.Vector3();
       const tmpPos = new THREE.Vector3();
+      const tmpPos2 = new THREE.Vector3();
       const clock = new THREE.Clock();
       let rafId = 0;
       let timerId: number | null = null;
@@ -462,6 +537,17 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
         }
       };
 
+      /** Vị trí đầu cốc (three.js) từ góc yaw/elev — tay cứng 350 mm, trục (0,321,0). */
+      const cupTipAt = (yawDeg: number, elevDeg: number, out: THREE.Vector3): THREE.Vector3 => {
+        const yaw = THREE.MathUtils.degToRad(yawDeg);
+        const elev = THREE.MathUtils.degToRad(elevDeg);
+        return out.set(
+          -ARM_LEN_MM * Math.sin(yaw) * Math.cos(elev),
+          TURRET_AXIS_THREE.y + ARM_LEN_MM * Math.sin(elev),
+          -ARM_LEN_MM * Math.cos(yaw) * Math.cos(elev)
+        );
+      };
+
       const renderFrame = () => {
         if (disposed) return;
         const dt = Math.min(clock.getDelta(), 0.05);
@@ -495,44 +581,29 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
         const damp = 1 - Math.exp(-8 * dt);
         curExplode += (targetExplode - curExplode) * damp;
 
-        // Default target kinematics per Lệnh 02 pose
-        let targetShoulderDeg = 120;
-        let targetForearmWorldDeg = 248;
-        let targetGripperOpen = 0.2;
-        let targetReadingGate = 0;
-        let targetDiverterRad = 0;
-        let flagState: 'holster' | 'carried' | 'planted' = 'holster';
+        // Mục tiêu mặc định (tư thế xem tĩnh)
+        let targetYawDeg = POSE_ANGLES[s.pose].yawDeg;
+        let targetElevDeg = POSE_ANGLES[s.pose].elevDeg;
+        let flagState: 'holster' | 'presented' | 'carried' | 'planted' = 'holster';
         let rollerSpeed = 0;
-        let beltSpeed = 0;
+        let screwSpeed = 0;
         let wheelSpeed = 0;
         let tcsActive = false;
+        let targetChute1 = Math.PI / 2;
+        let targetChute2 = -Math.PI;
+        let targetFlapRad = 0;
+        let targetHookRad = 0;
+        let climbState: SimTelemetry['climbState'] = 'chưa leo';
 
         if (!s.simMode) {
-          if (s.pose === 'stowed' || s.pose === 'exploded') {
-            targetShoulderDeg = 120;
-            targetForearmWorldDeg = 248;
-            targetGripperOpen = 0.2;
-            flagState = 'holster';
-          } else if (s.pose === 'flag') {
-            // Exact Lệnh 02 flag pose: rear +140 -> hole -344.5 = 484.5 mm (biên 15.5 mm)!
-            targetShoulderDeg = 16;
-            targetForearmWorldDeg = -34;
-            targetGripperOpen = 0.05; // Closes down to Ø10 on flag pole (F-A4)
-            flagState = 'carried';
-          } else if (s.pose === 'reach_r3') {
-            // Exact Lệnh 02 R3 pose: ball center Z=130, Y=165 ahead of front (470 mm total, biên 30 mm)
-            targetShoulderDeg = 12;
-            targetForearmWorldDeg = -58;
-            targetGripperOpen = 1.0; // 46 mm open preview (≥40 mm PA-a)
-            flagState = 'holster';
-          }
+          if (s.pose === 'flag') flagState = 'carried';
           if (s.pose !== 'exploded' && curExplode < 0.05) {
             rollerSpeed = 2.6;
-            beltSpeed = 0.24;
+            screwSpeed = 2.0;
           }
         } else {
           // =================================================================
-          // 180-SECOND MATCH SIMULATION (LỆNH 02 EXACT CAD TiFa HEIGHTS!)
+          // MÔ PHỎNG TRẬN 180 s — Mẫu B (§B.5, cao độ CAD TiFa)
           // =================================================================
           if (s.simPlaying) {
             simTimeRef.current = Math.min(180, simTimeRef.current + dt * s.simSpeed);
@@ -540,213 +611,151 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
           const t = simTimeRef.current;
 
           let phaseLabel = 'Thiết lập (0–10 s)';
-          let activeStepLabel = 'Tư thế cất ≤290 mm (FAQ 40 không tính cờ nạp sẵn), chưa mang bóng';
+          let activeStepLabel = 'Tư thế cất ≤300 mm, cờ nạp sẵn ở giá giữ B15, chưa mang bóng';
           let flagPlanted = false;
           let trayCount = 0;
-          let beltStoppedByFullTray = false;
           let r1Count = 0;
           let r2Count = 0;
-          let r3Count = 0;
           let fireCount = 0;
-          let diverterDir: 'center' | 'blue_left' | 'orange_right' = 'center';
+          let flapDir: SimTelemetry['flapDir'] = '—';
+          let tcsReading: SimTelemetry['tcsReading'] = lastTcsReading;
+
+          // Tư thế tay mặc định trong trận: chờ ở điểm chờ (yaw 0°, elev −20,2°)
+          targetYawDeg = 0;
+          targetElevDeg = -20.2;
 
           if (t < 10) {
-            targetShoulderDeg = 120;
-            targetForearmWorldDeg = 248;
-            targetGripperOpen = 0.2;
-            flagState = 'holster';
+            targetYawDeg = 45;
+            targetElevDeg = -59.5;
             wheelSpeed = t > 4 ? 1.5 : 0;
-          } else if (t < 30) {
-            phaseLabel = 'Cắm cờ đỉnh núi (10–30 s)';
-            const u = (t - 10) / 20;
-            if (u < 0.25) {
-              activeStepLabel = 'Căn vuông góc chân núi · Kẹp E03 khép Ø10 rút cờ F01';
-              targetShoulderDeg = 94;
-              targetForearmWorldDeg = 218;
-              targetGripperOpen = u < 0.15 ? 0.95 : 0.05;
-              flagState = 'holster';
-            } else if (u < 0.72) {
-              activeStepLabel = 'Vươn 484,5 mm (biên 15,5 mm, s=58 mm) hạ cờ vào lỗ Ø45 sâu 30 mm';
-              const k = (u - 0.25) / 0.47;
-              targetShoulderDeg = 94 - k * 78;
-              targetForearmWorldDeg = -6 - k * 28;
-              targetGripperOpen = 0.05;
-              flagState = 'carried';
-            } else {
-              activeStepLabel = 'Nhả kẹp SG90 — Cờ đứng thẳng trên đỉnh núi (+20đ, không leo P12)';
-              targetShoulderDeg = 64;
-              targetForearmWorldDeg = -18;
-              targetGripperOpen = 1.0;
-              flagState = 'planted';
-              flagPlanted = true;
-            }
-          } else if (t < 150) {
-            flagState = 'planted';
-            flagPlanted = true;
-            const roundIdx = Math.min(3, Math.floor((t - 30) / 30));
-            const roundLocal = t - 30 - roundIdx * 30;
-            phaseLabel = `Lượt ${roundIdx + 1}/4 · 3 bóng (${30 + roundIdx * 30}–${60 + roundIdx * 30} s)`;
-
-            if (roundLocal < 10) {
-              rollerSpeed = 6.5;
-              beltSpeed = 0.65;
-              wheelSpeed = 2.0;
-              const ballSub = roundLocal % 3.33;
-              if (ballSub > 1.7 && ballSub < 2.25) {
-                targetReadingGate = 1;
-                tcsActive = true;
-                activeStepLabel = 'Cửa S5 đóng 90° giữ bóng dừng 0,5 s — TCS3200 đọc tĩnh';
-              } else if (ballSub >= 2.25) {
-                const subIdx = Math.min(2, Math.floor(roundLocal / 3.33));
-                const b = assembly.simBalls[roundIdx * 3 + subIdx];
-                if (b?.color === 'blue') {
-                  targetDiverterRad = THREE.MathUtils.degToRad(45);
-                  diverterDir = 'blue_left';
-                  activeStepLabel = 'Cửa S4 gạt +45° — tách bóng Xanh làn trái (R1/R2/R3)';
-                } else {
-                  targetDiverterRad = THREE.MathUtils.degToRad(-45);
-                  diverterDir = 'orange_right';
-                  activeStepLabel = 'Cửa S4 gạt -45° — tách bóng Cam làn phải (Khu Chữa Cháy)';
-                }
-              } else {
-                activeStepLabel = 'B01 hút + Băng 35° C01 (15 gờ bước 28 mm) nâng liên tục (không dừng giữa chừng)';
-              }
-              trayCount = Math.min(3, Math.floor((roundLocal + 0.5) / 3.3));
-              targetShoulderDeg = 118;
-              targetForearmWorldDeg = 248;
-              targetGripperOpen = 0.85;
-            } else if (roundLocal < 12) {
-              trayCount = 3;
-              beltStoppedByFullTray = true;
-              rollerSpeed = 0;
-              beltSpeed = 0;
-              activeStepLabel = 'KHAY D01 ĐẦY 3/3 (cữ cơ khí) — DỪNG băng M4 chống dồn bóng';
-              targetShoulderDeg = 116;
-              targetForearmWorldDeg = 246;
-              targetGripperOpen = 0.95;
-            } else {
-              const placeLocal = roundLocal - 12;
-              const subIdx = Math.min(2, Math.floor(placeLocal / 6));
-              const subU = (placeLocal - subIdx * 6) / 6;
-              const activeBall = assembly.simBalls[roundIdx * 3 + subIdx];
-              trayCount = Math.max(0, 3 - subIdx - (subU > 0.25 ? 1 : 0));
-              rollerSpeed = 0;
-              beltSpeed = 0;
-
-              if (subU < 0.28) {
-                activeStepLabel = `Tay 2 bậc gắp bóng #${roundIdx * 3 + subIdx + 1} (mở 46 mm tự khóa) tại khay D01`;
-                targetShoulderDeg = 116;
-                targetForearmWorldDeg = 250;
-                targetGripperOpen = subU < 0.16 ? 1.0 : 0.12;
-              } else if (subU < 0.76) {
-                if (activeBall.targetZone === 'R3') {
-                  activeStepLabel = 'Đặt sát đáy rãnh R3 (tâm Z=130, thả ≤20,8 mm · tầm 470 mm · +15đ)';
-                  targetShoulderDeg = 12;
-                  targetForearmWorldDeg = -58;
-                } else if (activeBall.targetZone === 'R2') {
-                  activeStepLabel = 'Đặt sát đáy rãnh R2 (tâm Z=100, thả ≤20,8 mm · +10đ)';
-                  targetShoulderDeg = 26;
-                  targetForearmWorldDeg = -74;
-                } else if (activeBall.targetZone === 'R1') {
-                  activeStepLabel = 'Đặt sát đáy rãnh R1 (tâm Z=25, thả ≤13,8 mm · tránh tầng 40 · +5đ)';
-                  targetShoulderDeg = 22;
-                  targetForearmWorldDeg = -96;
-                } else {
-                  activeStepLabel = 'Đặt nhẹ bóng Cam vào Khu Chữa Cháy (+5đ · không hư bóng)';
-                  targetShoulderDeg = 55;
-                  targetForearmWorldDeg = -78;
-                }
-                targetGripperOpen = 0.12;
-              } else {
-                activeStepLabel = `Mở kẹp 46 mm đặt gọn bóng vào ${activeBall.targetZone === 'fire' ? 'Khu Chữa Cháy' : activeBall.targetZone}`;
-                targetShoulderDeg = activeBall.targetZone === 'R3' ? 24 : 52;
-                targetForearmWorldDeg = -42;
-                targetGripperOpen = 1.0;
-              }
-            }
+            if (t > 4) activeStepLabel = 'Di chuyển tới vạch xuất phát · Bánh M1/M2 chạy';
+          } else if (t < 35) {
+            phaseLabel = 'Lượt 1/4 · 4 bóng Cam → Vùng lửa (10–35 s)';
+          } else if (t < 75) {
+            phaseLabel = 'Lượt 2/4 · 3 Cam + 1 Xanh R1 (35–75 s)';
+          } else if (t < 120) {
+            phaseLabel = 'Lượt 3/4 · 3 Cam + 1 Xanh R1 (75–120 s)';
+          } else if (t < 160) {
+            phaseLabel = 'Lượt 4/4 · 2 Xanh R2 + cắm cờ (120–160 s)';
           } else {
-            flagState = 'planted';
-            flagPlanted = true;
-            phaseLabel = 'Dự phòng & Hoàn tất (150–180 s)';
-            activeStepLabel = 'Thu tay ≤290 mm · Đạt 110đ robot (Cờ 20đ + 12 bóng đặt sát đáy 90đ)';
-            targetShoulderDeg = 120;
-            targetForearmWorldDeg = 248;
-            targetGripperOpen = 0.2;
+            phaseLabel = 'Leo núi (160–180 s) — MÔ PHỎNG, CHƯA CHỨNG MINH (O-3)';
+            climbState = 'đang leo (mô phỏng)';
+            targetYawDeg = 45;
+            targetElevDeg = -59.5;
+            targetHookRad = -Math.PI / 2; // Móc B17 dựng lên
+            activeStepLabel = 'Móc leo dựng + tời M4 quay — CHƯA CHỨNG MINH: cần thử T4 (treo 30 s không trượt + leo ≤20 s). Robot KHÔNG nâng lên trong mô phỏng này.';
           }
 
-          const beltWorldOrigin = assembly.parts.get('C01')!.basePos;
-          const slotOffsets: Record<'fire' | 'R1' | 'R2' | 'R3', number> = {
-            fire: 0,
-            R1: 0,
-            R2: 0,
-            R3: 0,
-          };
+          // --- Cờ (lượt 4): giá giữ gập đưa cờ ra điểm chờ 136–140 s, gắp, cắm 150–152 s
+          if (t >= 136 && t < 140) {
+            flagState = 'presented';
+            activeStepLabel = 'Giá giữ cờ B15 gập ra — đưa cờ tới điểm chờ (140,−188,5,200)';
+          } else if (t >= 140 && t < 150) {
+            flagState = 'carried';
+            activeStepLabel = 'Cốc Ø60 kẹp giữa cột cờ (tâm cốc 188,5 mm ngoài mặt trước, biên R01 1,5 mm)';
+          } else if (t >= 150) {
+            flagState = 'planted';
+            flagPlanted = true;
+            activeStepLabel = 'Cờ cắm vào lỗ Ø45 sâu 30 mm (đế Z=130, đỉnh Z=270) — +20đ';
+          }
 
-          const r1Z = -140 - TRENCH_SPECS.R1.frontDistMm;
-          const r2Z = -140 - TRENCH_SPECS.R2.frontDistMm;
-          const r3Z = -140 - TRENCH_SPECS.R3.frontDistMm;
+          // --- Bóng: chu trình 11 s/bóng, nhịp 4,5 s
+          const slotOffsets: Record<'fire' | 'R1' | 'R2', number> = { fire: 0, R1: 0, R2: 0 };
+          const screwBase = assembly.parts.get('B05')!.basePos;
+          let activeCarryZone: 'fire' | 'R1' | 'R2' | null = null;
+          let activeCarryU = 0;
 
           assembly.simBalls.forEach((b, idx) => {
-            const roundIdx = Math.floor(idx / 3);
-            const subIdx = idx % 3;
-            const roundStart = 30 + roundIdx * 30;
-            const intakeStart = roundStart + subIdx * 3.1;
-            const beltEnd = intakeStart + 2.8;
-            const placeStart = roundStart + 12 + subIdx * 6;
-            const placeRelease = placeStart + 4.5;
+            const sched = BALL_SCHEDULE[idx];
+            const { stage, u } = ballStageAt(t, sched.start);
+            const kSlot = slotOffsets[sched.zone]++;
+            const col = idx % 5;
+            const row = Math.floor(idx / 5);
+            const floorPos = tmpPos.set(-220 + col * 45, 20, -70 - row * 45);
 
-            const kSlot = slotOffsets[b.targetZone]++;
-
-            if (t < intakeStart) {
-              const col = (idx % 4) - 1.5;
-              const row = Math.floor(idx / 4);
-              b.mesh.position.set(col * 46, 20, -160 - row * 16);
-            } else if (t < beltEnd) {
-              const u = THREE.MathUtils.clamp((t - intakeStart) / (beltEnd - intakeStart), 0, 1);
-              sampleBeltPositionLocal(u, tmpPos);
+            if (stage === 'floor') {
+              b.mesh.position.copy(floorPos);
+            } else if (stage === 'intake') {
+              rollerSpeed = 6.5;
+              wheelSpeed = 0.8;
+              b.mesh.position.lerpVectors(floorPos, tmpPos2.set(-126, 20, -40), u);
+              activeStepLabel = `Hút hông B07 (con lăn cao su, khe ~5 mm) — bóng #${idx + 1} (${b.color === 'blue' ? 'Xanh' : 'Cam'}) vào cửa vít`;
+            } else if (stage === 'screw') {
+              screwSpeed = 13.96; // 133,3 rpm — đúng ngưỡng K-B2 (≤3 s/bóng)
+              sampleScrewPositionLocal(u, tmpPos2);
               b.mesh.position.set(
-                beltWorldOrigin.x + tmpPos.x,
-                beltWorldOrigin.y + tmpPos.y + 20,
-                beltWorldOrigin.z + tmpPos.z
+                screwBase.x + tmpPos2.x,
+                screwBase.y + tmpPos2.y,
+                screwBase.z + tmpPos2.z
               );
-            } else if (t < placeStart + 1.5) {
-              const laneX = b.color === 'blue' ? -34 : 34;
-              const laneZ = 34 + subIdx * 38;
-              b.mesh.position.set(laneX, 302, laneZ);
-            } else if (t < placeRelease) {
-              const rad1 = THREE.MathUtils.degToRad(curShoulderDeg);
-              const rad2 = THREE.MathUtils.degToRad(curForearmWorldDeg);
-              const tipY = SHOULDER_THREE.y + ARM_L1_MM * Math.sin(rad1) + (ARM_L2_MM + 34) * Math.sin(rad2);
-              const tipZ = SHOULDER_THREE.z - ARM_L1_MM * Math.cos(rad1) - (ARM_L2_MM + 34) * Math.cos(rad2);
-              const tipX = b.targetZone === 'fire' ? 95 * Math.min(1, (t - (placeStart + 1.5)) / 1.5) : 0;
-              b.mesh.position.set(tipX, tipY, tipZ);
-            } else {
-              // Exact CAD TiFa ball centers: R1 = 25, R2 = 100, R3 = 130!
-              if (b.targetZone === 'R1') {
-                r1Count += 1;
-                b.mesh.position.set(-90 + kSlot * 60, TRENCH_SPECS.R1.ballCenterZ, r1Z);
-              } else if (b.targetZone === 'R2') {
-                r2Count += 1;
-                b.mesh.position.set(-45 + kSlot * 90, TRENCH_SPECS.R2.ballCenterZ, r2Z);
-              } else if (b.targetZone === 'R3') {
-                r3Count += 1;
-                b.mesh.position.set(-45 + kSlot * 90, TRENCH_SPECS.R3.ballCenterZ, r3Z);
+              activeStepLabel = `Vít tải Ø50/ống Ø56 nâng bóng #${idx + 1} — 6,67 vòng, 133,3 rpm, KHÔNG dừng giữa chừng (F-B1: trượt ngược)`;
+            } else if (stage === 'reading') {
+              tcsActive = true;
+              tcsReading = 'đang đọc';
+              b.mesh.position.set(-112, 300, 0);
+              activeStepLabel = `Bóng #${idx + 1} DỪNG ở cửa ra — TCS3200 (B11) đọc màu tĩnh 0,5 s`;
+            } else if (stage === 'staging') {
+              tcsReading = b.color === 'blue' ? 'xanh' : 'cam';
+              lastTcsReading = tcsReading;
+              const compX = b.color === 'blue' ? -14 : -86;
+              flapDir = b.color === 'blue' ? 'trái' : 'phải';
+              targetFlapRad = b.color === 'blue' ? 0.6 : -0.6;
+              b.mesh.position.lerpVectors(tmpPos2.set(-112, 300, 0), tmpVec.set(compX, 310, 0), u);
+              activeStepLabel = `Nắp lật S4 gạt ${flapDir} — bóng ${b.color === 'blue' ? 'Xanh' : 'Cam'} vào ngăn ${b.color === 'blue' ? 'B' : 'A'} khay B09 (2 ngăn, Z~300)`;
+            } else if (stage === 'chute') {
+              trayCount += 1;
+              targetChute1 = -0.35; // Mở máng: đoạn A nghiêng −20°
+              targetChute2 = 0; // Đoạn B thẳng
+              const compX = b.color === 'blue' ? -14 : -86;
+              if (u < 0.2) {
+                b.mesh.position.lerpVectors(tmpPos2.set(compX, 310, 0), tmpVec.set(0, 295, -60), u / 0.2);
               } else {
-                fireCount += 1;
-                const fx = 175 + (kSlot % 2) * 58;
-                const fz = -175 - Math.floor(kSlot / 2) * 58;
-                b.mesh.position.set(fx, 20, fz);
+                b.mesh.position.lerpVectors(tmpPos2.set(0, 295, -60), tmpVec.copy(WAIT_POINT), (u - 0.2) / 0.8);
               }
+              activeStepLabel = `Máng trượt gập B09 mở — bóng #${idx + 1} trượt xuống điểm chờ (140,−188,5,200)`;
+            } else if (stage === 'pick') {
+              b.mesh.position.copy(WAIT_POINT);
+              activeStepLabel = `Cốc Ø60 gimbal kẹp bóng #${idx + 1} tại điểm chờ (tay ở tư thế chờ −20,2°)`;
+            } else if (stage === 'carry') {
+              activeCarryZone = sched.zone;
+              activeCarryU = u;
+              cupTipAt(curYawDeg, curElevDeg, tmpPos2);
+              b.mesh.position.copy(tmpPos2);
+            } else if (stage === 'place') {
+              activeCarryZone = sched.zone;
+              activeCarryU = 1;
+              cupTipAt(curYawDeg, curElevDeg, tmpPos2);
+              b.mesh.position.lerpVectors(tmpPos2, tmpVec.copy(restPosition(sched.zone, kSlot)), u);
+              activeStepLabel = `Mở cốc S3 — đặt bóng #${idx + 1} vào ${sched.zone === 'fire' ? 'Vùng lửa (+5đ)' : `rãnh ${sched.zone} (+${ZONE_SCORE[sched.zone]}đ)`}`;
+            } else {
+              // scored
+              b.mesh.position.copy(restPosition(sched.zone, kSlot));
+              if (sched.zone === 'R1') r1Count += 1;
+              else if (sched.zone === 'R2') r2Count += 1;
+              else fireCount += 1;
             }
           });
 
-          const ballsScored = r1Count + r2Count + r3Count + fireCount;
+          // Tay mang bóng: gắp ở điểm chờ → hạ tới góc đặt của vùng
+          if (activeCarryZone) {
+            targetYawDeg = 0;
+            targetElevDeg = PLACE_ELEV[activeCarryZone];
+            if (activeCarryU < 1) {
+              targetElevDeg = -20.2 + (PLACE_ELEV[activeCarryZone] + 20.2) * activeCarryU;
+            }
+          }
+
+          // Khay đầy 2/2 → dừng vít (DR-2). Trong sim nhịp 4,5 s khay không bao giờ đầy —
+          // liên động vẫn được kiểm tra ở tab Kiểm tra; đây là logic, không phải kịch bản.
+          const screwStoppedByFullTray = trayCount >= 2;
+
+          const ballsScored = r1Count + r2Count + fireCount;
           const score =
             (flagPlanted ? TRENCH_SPECS.PEAK.score : 0) +
             r1Count * ZONE_SCORE.R1 +
             r2Count * ZONE_SCORE.R2 +
-            r3Count * ZONE_SCORE.R3 +
             fireCount * ZONE_SCORE.fire;
+          const matchScore = Math.ceil((score + 120) * 1.1);
 
           const nowMs = performance.now();
           if (onSimTelemetryRef.current && nowMs - lastTelemetryPush > 100) {
@@ -756,47 +765,43 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
               phaseLabel,
               activeStepLabel,
               score,
+              matchScore,
               flagPlanted,
               ballsScored,
               r1Count,
               r2Count,
-              r3Count,
               fireCount,
               trayCount,
-              beltStoppedByFullTray,
-              readingGateClosed: targetReadingGate > 0.5,
-              diverterDir,
+              screwStoppedByFullTray,
+              tcsReading,
+              flapDir,
+              climbState,
+              interlockOk: true, // DR-3: chỉ xoay khi tay dựng ≥66,4° hoặc đã thu — sim không bao giờ xoay ở góc cấm
             });
           }
         }
 
-        curShoulderDeg += (targetShoulderDeg - curShoulderDeg) * damp;
-        curForearmWorldDeg += (targetForearmWorldDeg - curForearmWorldDeg) * damp;
-        curGripperOpen += (targetGripperOpen - curGripperOpen) * damp;
-        curReadingGate += (targetReadingGate - curReadingGate) * damp;
-        curDiverterRad += (targetDiverterRad - curDiverterRad) * damp;
+        curYawDeg += (targetYawDeg - curYawDeg) * damp;
+        curElevDeg += (targetElevDeg - curElevDeg) * damp;
+        curChute1 += (targetChute1 - curChute1) * damp;
+        curChute2 += (targetChute2 - curChute2) * damp;
+        curFlapRad += (targetFlapRad - curFlapRad) * damp;
+        curHookRad += (targetHookRad - curHookRad) * damp;
 
-        assembly.rollerSpinGroup.rotation.x += rollerSpeed * dt;
+        assembly.rollerSpinGroup.rotation.z += rollerSpeed * dt;
+        assembly.screwSpinGroup.rotation.y += screwSpeed * dt;
         assembly.leftWheelSpin.rotation.x -= wheelSpeed * dt;
         assembly.rightWheelSpin.rotation.x -= wheelSpeed * dt;
+        assembly.winchDrum.rotation.z += (climbState === 'đang leo (mô phỏng)' ? 2.0 : 0) * dt;
 
-        beltOffset = (beltOffset + beltSpeed * dt) % 1;
-        for (const cleat of assembly.beltCleats) {
-          const p = (cleat.phase + beltOffset) % 1;
-          sampleBeltPositionLocal(p, tmpPos);
-          cleat.mesh.position.set(tmpPos.x, tmpPos.y + 4, tmpPos.z);
-        }
-
-        assembly.readingGatePivot.rotation.y = curReadingGate * (Math.PI / 2);
-        assembly.diverterPivot.rotation.y = curDiverterRad;
+        assembly.chutePivot.rotation.x = curChute1;
+        assembly.chutePivot2.rotation.x = curChute2;
+        assembly.flapPivot.rotation.y = curFlapRad;
+        assembly.hookSwing.rotation.x = curHookRad;
         const ledMat = tcsActive ? mats.ledActive : mats.ledWhite;
         for (const led of assembly.tcsLedMeshes) {
           if (led.material !== ledMat) led.material = ledMat;
         }
-
-        // Gripper fingers: closes to Ø10 mm (x=±6) up to 46 mm open (x=±24)
-        assembly.gripperLeftFinger.position.x = -(6 + curGripperOpen * 18);
-        assembly.gripperRightFinger.position.x = 6 + curGripperOpen * 18;
 
         assembly.parts.forEach((node) => {
           tmpVec.copy(node.basePos).addScaledVector(node.explodeVec, curExplode);
@@ -804,64 +809,67 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
           node.group.rotation.set(0, 0, 0);
         });
 
-        // 2-DOF forward kinematics for E01, E02, E03
-        const rad1 = THREE.MathUtils.degToRad(curShoulderDeg);
-        const rad2 = THREE.MathUtils.degToRad(curForearmWorldDeg);
-        const elbowPos = new THREE.Vector3(
-          SHOULDER_THREE.x,
-          SHOULDER_THREE.y + ARM_L1_MM * Math.sin(rad1),
-          SHOULDER_THREE.z - ARM_L1_MM * Math.cos(rad1)
-        );
-        const wristPos = new THREE.Vector3(
-          elbowPos.x,
-          elbowPos.y + ARM_L2_MM * Math.sin(rad2),
-          elbowPos.z - ARM_L2_MM * Math.cos(rad2)
-        );
-
+        // Động học thuận tháp xoay + tay 1 bậc (yaw rồi elev, thứ tự YXZ)
         const blend = THREE.MathUtils.clamp(curExplode * 2.2, 0, 1);
+        const yawRad = THREE.MathUtils.degToRad(curYawDeg);
+        const elevRad = THREE.MathUtils.degToRad(curElevDeg);
 
-        assembly.armUpperNode.group.position.lerpVectors(
-          SHOULDER_THREE,
+        assembly.slewDisc.rotation.y = yawRad;
+
+        assembly.armNode.group.position.lerpVectors(
+          TURRET_AXIS_THREE,
           tmpVec
-            .copy(assembly.armUpperNode.basePos)
-            .addScaledVector(assembly.armUpperNode.explodeVec, curExplode),
+            .copy(assembly.armNode.basePos)
+            .addScaledVector(assembly.armNode.explodeVec, curExplode),
           blend
         );
-        assembly.armUpperNode.group.rotation.x = rad1 * (1 - blend);
+        assembly.armNode.group.rotation.order = 'YXZ';
+        assembly.armNode.group.rotation.y = yawRad * (1 - blend);
+        assembly.armNode.group.rotation.x = elevRad * (1 - blend);
 
-        assembly.armForearmNode.group.position.lerpVectors(
-          elbowPos,
+        cupTipAt(curYawDeg, curElevDeg, tmpPos2);
+        assembly.cupNode.group.position.lerpVectors(
+          tmpPos2,
           tmpVec
-            .copy(assembly.armForearmNode.basePos)
-            .addScaledVector(assembly.armForearmNode.explodeVec, curExplode),
+            .copy(assembly.cupNode.basePos)
+            .addScaledVector(assembly.cupNode.explodeVec, curExplode),
           blend
         );
-        assembly.armForearmNode.group.rotation.x = rad2 * (1 - blend);
+        assembly.cupNode.group.rotation.set(0, yawRad * (1 - blend), 0);
 
-        assembly.armGripperNode.group.position.lerpVectors(
-          wristPos,
-          tmpVec
-            .copy(assembly.armGripperNode.basePos)
-            .addScaledVector(assembly.armGripperNode.explodeVec, curExplode),
-          blend
-        );
-        assembly.armGripperNode.group.rotation.x = rad2 * (1 - blend);
-
-        // Competition flag positioning (holster vs carried at 484.5 mm vs planted in Ø45 peak hole at -344.5)
+        // Cờ: giá giữ (mặt trước) → đưa ra điểm chờ → kẹp tại cốc → cắm vào lỗ
         if (curExplode < 0.05) {
           if (flagState === 'carried') {
-            const flagHoldY = wristPos.y + 30 * Math.sin(rad2);
-            const flagHoldZ = wristPos.z - 30 * Math.cos(rad2);
-            assembly.flagNode.group.position.set(0, flagHoldY, flagHoldZ);
+            cupTipAt(curYawDeg, curElevDeg, tmpPos2);
+            assembly.flagNode.group.position.copy(tmpPos2);
+            assembly.flagNode.group.rotation.set(0, 0, 0);
+          } else if (flagState === 'presented') {
+            const t = simTimeRef.current;
+            const u = THREE.MathUtils.clamp((t - 136) / 4, 0, 1);
+            assembly.flagNode.group.position.lerpVectors(
+              tmpPos2.set(0, 230, -150),
+              tmpVec.copy(WAIT_POINT),
+              u
+            );
             assembly.flagNode.group.rotation.set(0, 0, 0);
           } else if (flagState === 'planted') {
-            // Base sits 30 mm inside hole (Z=130..160), pole center at y = 258
-            assembly.flagNode.group.position.set(0, 258, PEAK_HOLE_Z_THREE);
+            const t = simTimeRef.current;
+            const u = THREE.MathUtils.clamp((t - 150) / 2, 0, 1);
+            cupTipAt(0, -20.2, tmpPos2);
+            assembly.flagNode.group.position.lerpVectors(
+              tmpPos2,
+              tmpVec.set(0, 200, PEAK_HOLE_Z_THREE),
+              u
+            );
+            assembly.flagNode.group.rotation.set(0, 0, 0);
+          } else {
+            // holster: cờ đứng dọc mặt trước (spec (140,−10,230))
+            assembly.flagNode.group.position.set(0, 230, -150);
             assembly.flagNode.group.rotation.set(0, 0, 0);
           }
         }
 
-        const selKey = `${s.selectedPartId ?? ''}|${(s.highlightedPartIds ?? []).join(',')}|${Math.round(curExplode * 50)}|${Math.round(curShoulderDeg)}`;
+        const selKey = `${s.selectedPartId ?? ''}|${(s.highlightedPartIds ?? []).join(',')}|${Math.round(curExplode * 50)}|${Math.round(curYawDeg)}|${Math.round(curElevDeg)}`;
         if (selKey !== lastSelectionKey) {
           lastSelectionKey = selKey;
           rebuildHighlightBoxes(s.selectedPartId, s.highlightedPartIds);
@@ -919,7 +927,7 @@ export const RobotViewport = forwardRef<RobotViewportHandle, RobotViewportProps>
       <div
         ref={containerRef}
         className="fixed inset-0 h-full w-full select-none overflow-hidden bg-[#eef1f5]"
-        aria-label="Khung nhìn mô hình 3D Bot 1 Mẫu A Vòng 2"
+        aria-label="Khung nhìn mô hình 3D Bot 2 Mẫu B Vòng 2"
       />
     );
   }

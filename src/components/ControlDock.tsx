@@ -43,10 +43,10 @@ interface ControlDockProps {
 }
 
 const POSES: { id: RobotPose; label: string; sub: string }[] = [
-  { id: 'stowed', label: 'Thu gọn', sub: '290 mm' },
+  { id: 'stowed', label: 'Thu gọn', sub: '295,6 mm' },
   { id: 'exploded', label: 'Phân rã', sub: '100%' },
-  { id: 'flag', label: 'Cắm cờ', sub: '484,5 mm' },
-  { id: 'reach_r3', label: 'Đặt R3', sub: '470 mm' },
+  { id: 'flag', label: 'Cắm cờ', sub: '498,5 mm' },
+  { id: 'reach_r2', label: 'Đặt R2', sub: '436,7 mm' },
 ];
 
 export function ControlDock({
@@ -152,17 +152,21 @@ export function ControlDock({
               </div>
               <div>
                 <span className="text-slate-400">Điểm robot </span>
-                <strong className="text-emerald-700">{simTelemetry?.score ?? 0} / 110 đ</strong>
+                <strong className="text-emerald-700">{simTelemetry?.score ?? 0} / 100 đ</strong>
+              </div>
+              <div>
+                <span className="text-slate-400">Điểm trận </span>
+                <strong className="text-slate-900">{simTelemetry?.matchScore ?? 0} / 242 đ</strong>
               </div>
               <div>
                 <span className="text-slate-400">Khay chờ </span>
                 <strong
                   className={
-                    simTelemetry?.beltStoppedByFullTray ? 'text-amber-700' : 'text-slate-900'
+                    simTelemetry?.screwStoppedByFullTray ? 'text-amber-700' : 'text-slate-900'
                   }
                 >
-                  {simTelemetry?.trayCount ?? 0}/3
-                  {simTelemetry?.beltStoppedByFullTray ? ' (DỪNG M4)' : ''}
+                  {simTelemetry?.trayCount ?? 0}/2
+                  {simTelemetry?.screwStoppedByFullTray ? ' (DỪNG VÍT)' : ''}
                 </strong>
               </div>
               <button
@@ -193,15 +197,17 @@ export function ControlDock({
             </div>
             <div className="font-mono text-[11px] tabular-nums text-slate-500">
               Cờ: {simTelemetry?.flagPlanted ? '+20đ' : '0đ'} · R1:{simTelemetry?.r1Count ?? 0} ·
-              R2:{simTelemetry?.r2Count ?? 0} · R3:{simTelemetry?.r3Count ?? 0} · Chữa cháy:
-              {simTelemetry?.fireCount ?? 0}
+              R2:{simTelemetry?.r2Count ?? 0} · Chữa cháy:
+              {simTelemetry?.fireCount ?? 0} · TCS: {simTelemetry?.tcsReading ?? '—'} · Nắp S4:{' '}
+              {simTelemetry?.flapDir ?? '—'} · Leo: {simTelemetry?.climbState ?? 'chưa leo'}
+              {simTelemetry?.climbState === 'đang leo (mô phỏng)' ? ' (CHƯA CHỨNG MINH)' : ''}
             </div>
           </div>
         </div>
       ) : (
         /* === CAD INSPECTION & EXPLODE DOCK === */
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* 4 Mẫu A Poses */}
+          {/* 4 tư thế Mẫu B */}
           <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
             {POSES.map((p) => {
               const active = pose === p.id;

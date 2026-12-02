@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- B08 - CUA VAO VIT TAI (~55 mm) + CUA XA SU CO (mica 5 mm) | Bot 2 / Mau B | 1 unit = 1 mm | Dung sai cat laser +-0,5 mm -->
+<!-- NGUON SO: concepts_3_mau.md SS B + SS 0 + SS 7; lenh-cai-tien-02.md (bang B01-B24) -->
+<!-- CANH BAO: so nao ghi "THAM SO / CHO DO" thi CHUA duoc cat theo so do - phai do that truoc (T1-T8). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="-30 -45 260 290">
+<style>
+ .pl{fill:#ffffff;stroke:#000000;stroke-width:1.2}
+ .cut{fill:none;stroke:#c00000;stroke-width:1;stroke-dasharray:5 3}
+ .dim{fill:none;stroke:#0044cc;stroke-width:0.8}
+ .dt{fill:#0044cc;font-family:sans-serif;font-size:7px}
+ .t{fill:#000000;font-family:sans-serif;font-size:8px;font-weight:bold}
+ .n{fill:#000000;font-family:sans-serif;font-size:7px}
+ .warn{fill:#c00000;font-family:sans-serif;font-size:7px;font-weight:bold}
+ .ts{fill:none;stroke:#c00000;stroke-width:1;stroke-dasharray:4 3}
+</style>
+<text x="0" y="-32" class="t">B08 - CUA VAO VIT TAI (~55 mm) + CUA XA SU CO (mica 5 mm)</text>
+<text x="0" y="-22" class="n">Bot 2 (ThingBot 02) - Mau B | 1 unit = 1 mm | Dung sai cat +-0,5 mm | Goc toa do: goc duoi trai tam (0,0)</text>
+<rect x="20" y="20" width="160" height="160" class="ts"/><rect x="72" y="60" width="55" height="80" class="pl"/><text x="100" y="105" class="n" text-anchor="middle">55 mm</text><text x="100" y="30" class="n" text-anchor="middle">CUA VAO VIT TAI: rong ~55 mm</text><text x="100" y="42" class="n" text-anchor="middle">(chi vua 1 bong O40, ho 15 mm)</text><rect x="60" y="150" width="80" height="18" class="cut"/><text x="100" y="185" class="n" text-anchor="middle">Nap xa su co &gt;=60 mm, mo duoc bang tay - THAM SO</text><text x="100" y="197" class="warn" text-anchor="middle">Kich thuoc tam: THAM SO (cho do)</text><line x1="72" y1="150" x2="127" y2="150" class="dim"/><line x1="72" y1="147" x2="72" y2="153" class="dim"/><line x1="127" y1="147" x2="127" y2="153" class="dim"/><text x="99.5" y="146" class="dt" text-anchor="middle">~55 mm</text>
+<text x="0" y="228" class="warn">LO M3: xem bang lo trong ban-ve-laser.md - vi tri lo nao ghi CHO DO thi KHONG khoan/cat theo ban ve nay.</text>
+<text x="0" y="238" class="n">Kiem tra ti le: in/khi mo file, do chieu dai tham chieu tren ban ve phai dung so mm ghi tren do (vd B01: 280 mm).</text>
+</svg>

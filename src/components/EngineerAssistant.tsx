@@ -16,9 +16,9 @@ interface EngineerAssistantProps {
 }
 
 const QUICK_PROMPTS = [
-  'Giải thích vì sao Lệnh 02 siết vai s = 55–60,8 mm và tư thế cắm cờ 484,5 mm (biên 15,5 mm)',
-  'Liệt kê 11 mảnh CHƯA ĐO và các phép đo §4 (V-29, V-1, V-3, V-9, M-m, T7) cần làm trước khi cắt',
-  'Kiểm tra cân khối lượng tay ≤0,25 kg và quy trình đặt bóng sát đáy rãnh R1/R2/R3 (25/100/130 mm)',
+  'Giải thích vì sao vít tải cần ≥133 rpm và cửa sổ tâm cốc nhả đúng chỉ 187–190 mm ngoài mặt trước',
+  'Liệt kê 12 mảnh CHƯA ĐO và các phép đo §4 (V-29, V-1, V-3, V-9, M-m, T4, T8) cần làm trước khi cắt',
+  'Kiểm tra liên động tháp xoay DR-3 (chỉ xoay khi tay dựng ≥66,4° hoặc đã thu) và quy trình đặt bóng sát đáy rãnh R1/R2 (25/100 mm)',
 ];
 
 export function EngineerAssistant({
@@ -31,7 +31,7 @@ export function EngineerAssistant({
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
-      text: 'Xin chào! Tôi là Kỹ sư cơ khí cho Bot 1 "ThingBot 01" — Mẫu A (Lệnh 02 Vòng 2 · 23 mảnh: 12 CHỐT + 11 CHƯA ĐO tham số · vai s=58 mm · cắm cờ 484,5 mm · 15 gờ bước 28 mm). Bạn muốn kiểm tra chi tiết nào?',
+      text: 'Xin chào! Tôi là Kỹ sư cơ khí cho Bot 2 "ThingBot 02" — Mẫu B (Lệnh 02 Vòng 2 · 24 mảnh: 12 CHỐT + 12 CHƯA ĐO tham số · vít tải Ø50/ống Ø56 ≥133 rpm · tháp ±180° trục Z=321 mm · cắm cờ 498,5 mm). Bạn muốn kiểm tra chi tiết nào?',
     },
   ]);
   const [input, setInput] = useState('');
@@ -105,7 +105,7 @@ export function EngineerAssistant({
         <div className="flex items-center gap-2">
           <Bot className="h-4 w-4 text-slate-800" />
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Kỹ sư AI · Bot 1 Mẫu A</h2>
+            <h2 className="text-sm font-bold text-slate-900">Kỹ sư AI · Bot 2 Mẫu B</h2>
             <p className="text-[11px] text-slate-500">Hỏi đáp thiết kế cơ khí & luật V4</p>
           </div>
         </div>
@@ -162,7 +162,7 @@ export function EngineerAssistant({
         ))}
         {loading && (
           <div className="mr-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500">
-            Đang tính toán thông số kỹ thuật Mẫu A...
+            Đang tính toán thông số kỹ thuật Mẫu B...
           </div>
         )}
       </div>
@@ -196,7 +196,7 @@ export function EngineerAssistant({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Nhập câu hỏi về Bot 1 Mẫu A..."
+          placeholder="Nhập câu hỏi về Bot 2 Mẫu B..."
           className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
         />
         <button

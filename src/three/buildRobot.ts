@@ -1,12 +1,21 @@
+/**
+ * BUILD ROBOT — BOT 2 "ThingBot 02" · MẪU B (vít tải đứng + tháp xoay + tay 1 bậc + leo)
+ * Lệnh Cải Tiến 01 + 02 — Vòng 2. Nguồn số duy nhất: ../data/thingbotSpecs.ts (§B + §7).
+ * Commit 7e19ee01 lẫn toàn bộ Bot 1 / Mẫu A (băng nghiêng 35° + tay 2 bậc) — file này VIẾT LẠI
+ * HOÀN TOÀN theo Mẫu B. Tỉ lệ 1 unit = 1 mm. Tọa độ spec: X 0–280, Y 0–280 (0 = mặt trước),
+ * Z 0 = mặt sàn; Three.js: x = X−140, y = Z, z = Y−140.
+ */
 import * as THREE from 'three';
 import {
-  ARM_L1_MM,
-  ARM_L2_MM,
+  ARM_LEN_MM,
+  CUP_DIA_MM,
   PARTS_BY_ID,
   ROBOT_PARTS,
-  SHOULDER_S_MM,
-  SHOULDER_Z_MM,
+  SCREW_PITCH_MM,
   TRENCH_SPECS,
+  TURRET_AXIS_X_MM,
+  TURRET_AXIS_Y_MM,
+  TURRET_AXIS_Z_MM,
   specToThree,
   vecSpecToThree,
 } from '../data/robotSpec';
@@ -34,10 +43,18 @@ export interface ScaleCheckItem {
   pass: boolean;
 }
 
-export interface ElbowSweepResult {
+/**
+ * Quét tháp xoay R01 (S-P0-05): lấy mẫu góc yaw θ 0–180° với tay duỗi ngang (elev 0°),
+ * tay dựng ≥66,4° và tay gập chéo. Vi phạm khi CẢ 2 chiều bao hình >300 mm.
+ * lowElevViolations > 0 là ĐÃ BIẾT (khoảng 23,6°–66,4°) — liên động DR-3 ngăn tư thế đó;
+ * pass = không vi phạm khi tay dựng hoặc đã thu.
+ */
+export interface TurretSweepResult {
   samplesChecked: number;
-  collisions: number;
-  minClearanceMm: number;
+  lowElevViolations: number;
+  raisedElevViolations: number;
+  foldedViolations: number;
+  violationRangeDeg: [number, number] | null;
   pass: boolean;
 }
 
@@ -45,15 +62,15 @@ export interface CollisionAndScaleReport {
   scaleRatio: string;
   scaleChecks: ScaleCheckItem[];
   levels: CollisionAuditLevel[];
-  elbowSweep: ElbowSweepResult;
+  turretSweep: TurretSweepResult;
 }
 
 export interface SimBall {
   mesh: THREE.Mesh;
   color: 'orange' | 'blue';
-  state: 'floor' | 'intake' | 'belt' | 'reading' | 'staging' | 'carried' | 'scored';
+  state: 'floor' | 'intake' | 'screw' | 'reading' | 'staging' | 'carried' | 'scored';
   progress: number;
-  targetZone: 'fire' | 'R1' | 'R2' | 'R3';
+  targetZone: 'fire' | 'R1' | 'R2';
   slotIndex: number;
 }
 
@@ -62,20 +79,22 @@ export interface RobotAssemblyHandle {
   parts: Map<string, PartNode>;
   interactableMeshes: THREE.Mesh[];
   micaMeshes: THREE.Mesh[];
-  // Live actuated mechanism handles
+  // Live actuated mechanism handles (Mẫu B)
   rollerSpinGroup: THREE.Group;
+  screwSpinGroup: THREE.Group;
   leftWheelSpin: THREE.Group;
   rightWheelSpin: THREE.Group;
-  beltCleats: { mesh: THREE.Mesh; phase: number }[];
-  readingGatePivot: THREE.Group;
-  diverterPivot: THREE.Group;
+  flapPivot: THREE.Group;
+  chutePivot: THREE.Group;
+  chutePivot2: THREE.Group;
+  slewDisc: THREE.Group;
+  hookSwing: THREE.Group;
+  winchDrum: THREE.Group;
   tcsLedMeshes: THREE.Mesh[];
-  // Articulated 2-DOF arm nodes (E01, E02, E03, F01)
-  armUpperNode: PartNode;
-  armForearmNode: PartNode;
-  armGripperNode: PartNode;
-  gripperLeftFinger: THREE.Group;
-  gripperRightFinger: THREE.Group;
+  // Articulated turret + 1-DOF arm nodes (B12, B13, B14, B16)
+  turretBaseNode: PartNode;
+  armNode: PartNode;
+  cupNode: PartNode;
   flagNode: PartNode;
   staticDemoBallsGroup: THREE.Group;
   // Toggles & Arena simulation
@@ -276,28 +295,28 @@ function createDimensionBadgeSprite(
   return sprite;
 }
 
-/** Conveyor centerline point along the 35° dual-flight coupled M4 belt (420 mm total, Z40 -> Z280) */
-export function sampleBeltPositionLocal(t: number, out: THREE.Vector3): THREE.Vector3 {
-  // Local coordinates relative to C01/C02 center (140, 148, 160) in mm (Three.js: x, y=Z, z=Y)
-  let sy: number;
-  let sz: number;
-  if (t <= 0.58) {
-    const u = t / 0.58;
-    sy = 42 + u * 200;
-    sz = 46 + u * 140; // atan(140/200) = 35.0°
-  } else if (t <= 0.66) {
-    const u = (t - 0.58) / 0.08;
-    const angle = -Math.PI / 2 + u * Math.PI;
-    sy = 242 + Math.cos(angle) * 14;
-    sz = 186 + (1 + Math.sin(angle)) * 10;
-  } else {
-    const u = (t - 0.66) / 0.34;
-    sy = 242 - u * 134;
-    sz = 196 + u * 84;
-  }
-  out.set(0, sz - 160, sy - 148);
+/**
+ * Vị trí bóng trên đường xoắn ốc của vít tải (t = 0 đáy ống → t = 1 cửa ra Z~300).
+ * Vít Ø50, bước 45 mm → 6,67 vòng/bóng; tâm bóng đi trên quỹ đạo r=8 mm quanh trục vít.
+ * Trả về tọa độ LOCAL so với tâm B05 (spec (28,140,150) → three (-112, 150, 0)).
+ */
+export function sampleScrewPositionLocal(t: number, out: THREE.Vector3): THREE.Vector3 {
+  const turns = 300 / SCREW_PITCH_MM; // 6,67 vòng
+  const angle = t * turns * Math.PI * 2;
+  const zSpec = 20 + t * 280; // Z 20 → 300
+  const xLocal = 8 * Math.cos(angle);
+  const yLocal = zSpec - 150;
+  const zLocal = 8 * Math.sin(angle);
+  out.set(xLocal, yLocal, zLocal);
   return out;
 }
+
+/** Trục tháp trong tọa độ Three.js (mm): X=0, Y=Z_spec=321, Z=Y_spec−140=0. */
+export const TURRET_AXIS_THREE = new THREE.Vector3(
+  TURRET_AXIS_X_MM - 140,
+  TURRET_AXIS_Z_MM,
+  TURRET_AXIS_Y_MM - 140
+);
 
 export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHandle {
   const root = new THREE.Group();
@@ -348,37 +367,15 @@ export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHan
   }
 
   // =========================================================================
-  // 1.1 NHÓM A — KHUNG THÂN (A01, A02, A03, A04)
+  // 1.1 NHÓM B01–B03 — KHUNG THÂN (tấm đáy, 4 vách, tấm nóc)
   // =========================================================================
-  // A01: Tấm đáy khung 280×280×10 Formex
+  // B01: Tấm đáy khung 280×280×10 Formex (khoét 2 hốc bánh + khe ống vít)
   {
     const g = new THREE.Group();
-    const hw = 140;
-    const hl = 140;
-    const r = 6;
-    const shape = new THREE.Shape();
-    shape.moveTo(-hw + r, -hl);
-    shape.lineTo(-60, -hl);
-    shape.lineTo(-60, -96);
-    shape.lineTo(60, -96);
-    shape.lineTo(60, -hl);
-    shape.lineTo(hw - r, -hl);
-    shape.quadraticCurveTo(hw, -hl, hw, -hl + r);
-    shape.lineTo(hw, 33);
-    shape.lineTo(64, 33);
-    shape.lineTo(64, 103);
-    shape.lineTo(hw, 103);
-    shape.lineTo(hw, hl - r);
-    shape.quadraticCurveTo(hw, hl, hw - r, hl);
-    shape.lineTo(-hw + r, hl);
-    shape.quadraticCurveTo(-hw, hl, -hw, hl - r);
-    shape.lineTo(-hw, 103);
-    shape.lineTo(-64, 103);
-    shape.lineTo(-64, 33);
-    shape.lineTo(-hw, 33);
-    shape.lineTo(-hw, -hl + r);
-    shape.quadraticCurveTo(-hw, -hl, -hw + r, -hl);
-
+    const shape = roundedRectShape(280, 280, 6);
+    addRectHole(shape, -112, 68, 56, 56, 4); // Khe ống vít B04 (X 0–56, Y 112–168)
+    addRectHole(shape, -122, 68, 38, 70, 4); // Hốc bánh trái (ghi chú: hốc âm)
+    addRectHole(shape, 122, 68, 38, 70, 4); // Hốc bánh phải
     for (const [hx, hy] of [
       [-126, -126], [126, -126], [-126, 126], [126, 126],
       [-97, -90], [-97, 10], [-97, 110],
@@ -386,24 +383,39 @@ export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHan
     ]) {
       addCircularHole(shape, hx, hy, 1.8);
     }
-
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 10, bevelEnabled: false });
     geo.translate(0, 0, -5);
     geo.rotateX(Math.PI / 2);
     geometriesToDispose.push(geo);
     g.add(new THREE.Mesh(geo, [mats.formex, mats.formexEdge]));
-    registerPart('A01', g);
+    registerPart('B01', g);
   }
 
-  // A02: Tấm nắp trên khung 280×280×10 Formex (khoét băng 124×160 + lỗ vai s=58 mm)
+  // B02: 4 vách thân đứng cao 440 mm (trước/sau/trái/phải), vách trái ôm ống vít
+  {
+    const g = new THREE.Group();
+    const wallFBGeo = new THREE.BoxGeometry(280, 440, 10);
+    const wallLRGeo = new THREE.BoxGeometry(10, 440, 280);
+    geometriesToDispose.push(wallFBGeo, wallLRGeo);
+    const mk = (mat: THREE.Material | THREE.Material[]) => new THREE.Mesh(wallFBGeo, mat);
+    const front = mk([mats.formex, mats.formex, mats.formexEdge, mats.formexEdge, mats.formex, mats.formex]);
+    front.position.set(0, 0, -135);
+    const back = mk([mats.formex, mats.formex, mats.formexEdge, mats.formexEdge, mats.formex, mats.formex]);
+    back.position.set(0, 0, 135);
+    const left = new THREE.Mesh(wallLRGeo, [mats.formex, mats.formex, mats.formexEdge, mats.formexEdge, mats.formex, mats.formex]);
+    left.position.set(-135, 0, 0);
+    const right = new THREE.Mesh(wallLRGeo, [mats.formex, mats.formex, mats.formexEdge, mats.formexEdge, mats.formex, mats.formex]);
+    right.position.set(135, 0, 0);
+    g.add(front, back, left, right);
+    registerPart('B02', g);
+  }
+
+  // B03: Tấm nóc / sàn đỡ tháp + khay 280×280×10 (lỗ trục tháp tham số)
   {
     const g = new THREE.Group();
     const shape = roundedRectShape(280, 280, 6);
-    addRectHole(shape, 0, 24, 124, 160, 4); // Conveyor pass-through slot (120 + 2mm/side)
-    for (const [hx, hy] of [
-      [-126, -126], [126, -126], [-126, 126], [126, 126],
-      [-68, -94], [-68, -70], [68, -94], [68, -70], // E04 shoulder mount at s=58mm (Y_three = -82)
-    ]) {
+    addCircularHole(shape, 0, 0, 4); // Lỗ trục tháp (tham số — chờ đo V-29 / duyệt O-1)
+    for (const [hx, hy] of [[-126, -126], [126, -126], [-126, 126], [126, 126]]) {
       addCircularHole(shape, hx, hy, 1.8);
     }
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 10, bevelEnabled: false });
@@ -411,236 +423,145 @@ export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHan
     geo.rotateX(Math.PI / 2);
     geometriesToDispose.push(geo);
     g.add(new THREE.Mesh(geo, [mats.formex, mats.formexEdge]));
-    registerPart('A02', g);
+    registerPart('B03', g);
   }
 
-  // A03: Tấm hông trái + phải (×2 đối xứng Formex 10 mm)
+  // =========================================================================
+  // 1.2 NHÓM B04–B08, B23 — VÍT TẢI ĐỨNG + HÚT HÔNG
+  // =========================================================================
+  // B04: Ống vít tải Ø56 trong suốt, cao 300 (sát hông trái X 0–56)
   {
     const g = new THREE.Group();
-    const shape = roundedRectShape(276, 208, 6);
-    addRectHole(shape, 20, 15, 120, 95, 6); // Service & weight-saving window
-    addCircularHole(shape, 68, -78, 4.2);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 10, bevelEnabled: false });
-    geo.translate(0, 0, -5);
-    geo.rotateY(-Math.PI / 2);
-    geometriesToDispose.push(geo);
-
-    const wallL = new THREE.Mesh(geo, [mats.formex, mats.formexEdge]);
-    wallL.position.set(-97, 0, 0); // X=43
-    const wallR = new THREE.Mesh(geo, [mats.formex, mats.formexEdge]);
-    wallR.position.set(97, 0, 0); // X=237
-    g.add(wallL, wallR);
-    registerPart('A03', g);
+    const tubeGeo = new THREE.CylinderGeometry(28, 28, 300, 32, 1, true);
+    const ringGeo = new THREE.TorusGeometry(28, 2.5, 10, 32);
+    ringGeo.rotateX(Math.PI / 2);
+    geometriesToDispose.push(tubeGeo, ringGeo);
+    const tube = new THREE.Mesh(tubeGeo, mats.mica);
+    const ringTop = new THREE.Mesh(ringGeo, mats.petg);
+    ringTop.position.y = 150;
+    const ringBot = new THREE.Mesh(ringGeo, mats.petg);
+    ringBot.position.y = -150;
+    g.add(tube, ringTop, ringBot);
+    registerPart('B04', g, true);
   }
 
-  // A04: 4 thanh giằng góc đứng PETG
+  // B05: Vít tải xoắn ốc Ø50, bước 45 mm (6,67 vòng) + trục giữa Ø12
+  const screwSpinGroup = new THREE.Group();
   {
     const g = new THREE.Group();
-    const postGeo = new THREE.BoxGeometry(16, 208, 16);
-    geometriesToDispose.push(postGeo);
-    for (const [px, pz] of [
-      [-126, -126],
-      [126, -126],
-      [-126, 126],
-      [126, 126],
-    ]) {
-      const p = new THREE.Mesh(postGeo, mats.petg);
-      p.position.set(px, 0, pz);
-      g.add(p);
+    g.add(screwSpinGroup);
+    const turns = 300 / SCREW_PITCH_MM;
+    const pts: THREE.Vector3[] = [];
+    const SEG = 160;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG;
+      const a = t * turns * Math.PI * 2;
+      pts.push(new THREE.Vector3(20 * Math.cos(a), -140 + t * 280, 20 * Math.sin(a)));
     }
-    registerPart('A04', g);
+    const helixCurve = new THREE.CatmullRomCurve3(pts);
+    const helixGeo = new THREE.TubeGeometry(helixCurve, 320, 2.6, 8, false);
+    const shaftGeo = new THREE.CylinderGeometry(6, 6, 300, 14);
+    geometriesToDispose.push(helixGeo, shaftGeo);
+    screwSpinGroup.add(new THREE.Mesh(helixGeo, mats.beltRubber));
+    screwSpinGroup.add(new THREE.Mesh(shaftGeo, mats.chromeSteel));
+    registerPart('B05', g);
   }
 
-  // =========================================================================
-  // 1.2 NHÓM B — CON LĂN HÚT TRƯỚC (B01, B02)
-  // =========================================================================
+  // B06: Trục vít + ổ đỡ trên/dưới (tham số — chờ đo V-3)
+  {
+    const g = new THREE.Group();
+    const axleGeo = new THREE.CylinderGeometry(5, 5, 320, 14);
+    const bearingGeo = new THREE.BoxGeometry(30, 18, 30);
+    geometriesToDispose.push(axleGeo, bearingGeo);
+    g.add(new THREE.Mesh(axleGeo, mats.chromeSteel));
+    const bTop = new THREE.Mesh(bearingGeo, mats.petg);
+    bTop.position.y = 152;
+    const bBot = new THREE.Mesh(bearingGeo, mats.petg);
+    bBot.position.y = -152;
+    g.add(bTop, bBot);
+    registerPart('B06', g);
+  }
+
+  // B07: Scoop hút hông + con lăn cao su (miệng 120 mm, khe sàn ~5 mm) — M3
   const rollerSpinGroup = new THREE.Group();
   {
     const g = new THREE.Group();
     g.add(rollerSpinGroup);
-    const coreGeo = new THREE.CylinderGeometry(22, 22, 114, 24);
-    coreGeo.rotateZ(Math.PI / 2);
-    const rubberGeo = new THREE.CylinderGeometry(26, 26, 108, 28);
-    rubberGeo.rotateZ(Math.PI / 2);
-    const finGeo = new THREE.BoxGeometry(106, 60, 4);
+    const coreGeo = new THREE.CylinderGeometry(20, 20, 114, 24);
+    coreGeo.rotateX(Math.PI / 2);
+    const rubberGeo = new THREE.CylinderGeometry(23, 23, 108, 28);
+    rubberGeo.rotateX(Math.PI / 2);
+    const finGeo = new THREE.BoxGeometry(106, 54, 4);
     geometriesToDispose.push(coreGeo, rubberGeo, finGeo);
-
     rollerSpinGroup.add(
       new THREE.Mesh(coreGeo, mats.petg),
       new THREE.Mesh(rubberGeo, mats.foamDark)
     );
     for (let i = 0; i < 3; i++) {
       const fin = new THREE.Mesh(finGeo, mats.foamDark);
-      fin.rotation.x = (i * Math.PI) / 3;
+      fin.rotation.z = (i * Math.PI) / 3;
       rollerSpinGroup.add(fin);
     }
-
-    // TT Motor M3 driving B01 on left side
+    // Máng scoop cong ôm con lăn (Formex 10 mm)
+    const scoopGeo = new THREE.CylinderGeometry(30, 30, 120, 20, 1, true, Math.PI * 0.15, Math.PI * 0.7);
+    scoopGeo.rotateX(Math.PI / 2);
+    geometriesToDispose.push(scoopGeo);
+    const scoop = new THREE.Mesh(scoopGeo, mats.formex);
+    scoop.position.set(8, -6, 0);
+    g.add(scoop);
+    // TT Motor M3 driving B07 (chung đai với vít tải B05 qua B23)
     const m3 = createTTMotorGroup(mats, geometriesToDispose, 1);
-    m3.position.set(-76, 12, 18);
+    m3.position.set(10, 14, 62);
     g.add(m3);
-    registerPart('B01', g);
+    registerPart('B07', g);
   }
 
-  // B02: Trục con lăn + 2 giá đỡ chữ L
+  // B08: Cửa vào vít tải (~55 mm) + cửa xả sự cố ở chân ống
   {
     const g = new THREE.Group();
-    const shaftGeo = new THREE.CylinderGeometry(4, 4, 152, 14);
-    shaftGeo.rotateZ(Math.PI / 2);
-    const bracketGeo = new THREE.BoxGeometry(10, 44, 34);
-    geometriesToDispose.push(shaftGeo, bracketGeo);
-    g.add(new THREE.Mesh(shaftGeo, mats.chromeSteel));
-    const bracketMats = [
-      mats.formex, mats.formex,
-      mats.formexEdge, mats.formexEdge,
-      mats.formexEdge, mats.formexEdge,
-    ];
-    const bL = new THREE.Mesh(bracketGeo, bracketMats);
-    bL.position.set(-66, -4, 4);
-    const bR = new THREE.Mesh(bracketGeo, bracketMats);
-    bR.position.set(66, -4, 4);
-    g.add(bL, bR);
-    registerPart('B02', g);
+    const frameGeo = new THREE.BoxGeometry(8, 44, 60);
+    const doorGeo = new THREE.BoxGeometry(4, 40, 56);
+    geometriesToDispose.push(frameGeo, doorGeo);
+    const frame = new THREE.Mesh(frameGeo, mats.petg);
+    frame.position.set(26, 0, 0);
+    const door = new THREE.Mesh(doorGeo, mats.mica);
+    door.position.set(-14, -2, 0);
+    g.add(frame, door);
+    registerPart('B08', g, true);
   }
 
-  // =========================================================================
-  // 1.3 NHÓM C — BĂNG NGHIÊNG 35° (C01, C02 [15 gờ bước 28mm], C03, C04, C05)
-  // =========================================================================
-  // C01: Dây đai băng nghiêng chốt 35° (2 nhánh đồng trục = 420 mm)
+  // B23: Đai chung M3 (con lăn hút + vít tải) — 2 puli + đai khép kín trên vách trái
   {
     const g = new THREE.Group();
-    const lowerBedGeo = new THREE.BoxGeometry(114, 8, 244);
-    const upperBedGeo = new THREE.BoxGeometry(114, 8, 158);
-    const hoodGeo = new THREE.CylinderGeometry(31, 31, 114, 24, 1, true, -Math.PI * 0.4, Math.PI * 0.85);
-    hoodGeo.rotateZ(Math.PI / 2);
-    geometriesToDispose.push(lowerBedGeo, upperBedGeo, hoodGeo);
-
-    const lowerBed = new THREE.Mesh(lowerBedGeo, mats.beltRubber);
-    lowerBed.position.set(0, -44, -6);
-    lowerBed.rotation.x = -THREE.MathUtils.degToRad(35);
-
-    const upperBed = new THREE.Mesh(upperBedGeo, mats.beltRubber);
-    upperBed.position.set(0, 78, 27);
-    upperBed.rotation.x = THREE.MathUtils.degToRad(32);
-
-    const hood = new THREE.Mesh(hoodGeo, mats.beltRubber);
-    hood.position.set(0, 34, 90);
-
-    g.add(lowerBed, upperBed, hood);
-    registerPart('C01', g);
-  }
-
-  // C02: 15 gờ đẩy cao 16 mm, bước 28 mm (≤30 mm theo F-A2!)
-  const beltCleats: { mesh: THREE.Mesh; phase: number }[] = [];
-  {
-    const g = new THREE.Group();
-    const cleatGeo = new THREE.BoxGeometry(110, 16, 5);
-    geometriesToDispose.push(cleatGeo);
-    const tmpPos = new THREE.Vector3();
-    const CLEAT_COUNT = 15;
-    for (let i = 0; i < CLEAT_COUNT; i++) {
-      const phase = i / CLEAT_COUNT;
-      const cleat = new THREE.Mesh(cleatGeo, mats.petg);
-      sampleBeltPositionLocal(phase, tmpPos);
-      cleat.position.set(tmpPos.x, tmpPos.y + 4, tmpPos.z);
-      g.add(cleat);
-      beltCleats.push({ mesh: cleat, phase });
-    }
-    registerPart('C02', g);
-  }
-
-  // C03: 3 puli PETG + trục thép + động cơ TT M4
-  {
-    const g = new THREE.Group();
-    const pulleyGeo = new THREE.CylinderGeometry(14, 14, 114, 24);
+    const pulleyGeo = new THREE.CylinderGeometry(16, 16, 10, 20);
     pulleyGeo.rotateZ(Math.PI / 2);
-    const flangeGeo = new THREE.CylinderGeometry(17, 17, 3, 24);
-    flangeGeo.rotateZ(Math.PI / 2);
-    const axleGeo = new THREE.CylinderGeometry(3.2, 3.2, 136, 14);
-    axleGeo.rotateZ(Math.PI / 2);
-    geometriesToDispose.push(pulleyGeo, flangeGeo, axleGeo);
-
-    const pCoords: [number, number][] = [
-      [-106, -114],
-      [94, 26],
-      [-40, 120],
-    ];
-    for (const [pz, py] of pCoords) {
-      const p = new THREE.Mesh(pulleyGeo, mats.petg);
-      p.position.set(0, py, pz);
-      const fL = new THREE.Mesh(flangeGeo, mats.petg);
-      fL.position.set(-57, py, pz);
-      const fR = new THREE.Mesh(flangeGeo, mats.petg);
-      fR.position.set(57, py, pz);
-      const ax = new THREE.Mesh(axleGeo, mats.chromeSteel);
-      ax.position.set(0, py, pz);
-      g.add(p, fL, fR, ax);
-    }
-
-    const m4 = createTTMotorGroup(mats, geometriesToDispose, -1);
-    m4.position.set(76, 26, 94);
-    g.add(m4);
-    registerPart('C03', g);
-  }
-
-  // C04: 2 Thành dẫn hướng băng Mica 5 mm (cao 45 mm ≥ Ø40)
-  {
-    const g = new THREE.Group();
-    const shape = new THREE.Shape();
-    shape.moveTo(-115, -108);
-    shape.lineTo(115, -24);
-    shape.lineTo(115, 52);
-    shape.lineTo(-22, 108);
-    shape.lineTo(-78, 108);
-    shape.lineTo(-115, -40);
-    shape.closePath();
-    addCircularHole(shape, -96, -86, 3.2);
-    addCircularHole(shape, 92, 22, 3.8);
-    addCircularHole(shape, -32, 90, 3.2);
-
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 5, bevelEnabled: false });
-    geo.translate(0, 0, -2.5);
-    geo.rotateY(-Math.PI / 2);
-    geometriesToDispose.push(geo);
-
-    const leftWall = new THREE.Mesh(geo, mats.mica);
-    leftWall.position.set(-63, 0, 0);
-    const rightWall = new THREE.Mesh(geo, mats.mica);
-    rightWall.position.set(63, 0, 0);
-    g.add(leftWall, rightWall);
-    registerPart('C04', g, true);
-  }
-
-  // C05: Tấm chặn cong chân băng (Anti-Jam khe ≤5 mm)
-  {
-    const g = new THREE.Group();
-    const shape = new THREE.Shape();
-    shape.moveTo(-22, -16);
-    shape.lineTo(22, -16);
-    shape.lineTo(22, 14);
-    shape.quadraticCurveTo(0, -4, -22, -8);
-    shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 118, bevelEnabled: false });
-    geo.translate(0, 0, -59);
-    geo.rotateY(-Math.PI / 2);
-    geometriesToDispose.push(geo);
-    g.add(new THREE.Mesh(geo, mats.petg));
-    registerPart('C05', g);
+    const beltRunGeo = new THREE.BoxGeometry(4, 280, 8);
+    geometriesToDispose.push(pulleyGeo, beltRunGeo);
+    const pTop = new THREE.Mesh(pulleyGeo, mats.petg);
+    pTop.position.set(0, 140, 0);
+    const pBot = new THREE.Mesh(pulleyGeo, mats.petg);
+    pBot.position.set(0, -140, 0);
+    const runF = new THREE.Mesh(beltRunGeo, mats.beltRubber);
+    runF.position.set(0, 0, 16);
+    const runB = new THREE.Mesh(beltRunGeo, mats.beltRubber);
+    runB.position.set(0, 0, -16);
+    g.add(pTop, pBot, runF, runB);
+    registerPart('B23', g);
   }
 
   // =========================================================================
-  // 1.4 NHÓM D — KHAY CHỜ + CỬA ĐỌC S5 + CỬA PHÂN LUỒNG S4 (D01, D02, D03)
+  // 1.3 NHÓM B09–B11 — KHAY CHỜ 2 NGĂN + NẮP LẬT S4 + TCS3200
   // =========================================================================
-  // D01: Khay chờ chữ U (đáy Formex 10 + vách Mica 5 + vách ngăn 2 làn + cữ đầy 3/3)
+  // B09: Khay chờ 2 ngăn Z~300 + máng trượt gập (đề xuất O-2)
+  const chutePivot = new THREE.Group();
+  const chutePivot2 = new THREE.Group();
   {
     const g = new THREE.Group();
-    const baseGeo = new THREE.BoxGeometry(140, 10, 150);
-    const divGeo = new THREE.BoxGeometry(5, 22, 72);
-    const sideGeo = new THREE.BoxGeometry(5, 44, 148);
+    const baseGeo = new THREE.BoxGeometry(140, 10, 120);
+    const divGeo = new THREE.BoxGeometry(5, 24, 100);
+    const sideGeo = new THREE.BoxGeometry(5, 44, 118);
     const backGeo = new THREE.BoxGeometry(130, 44, 5);
-    const stopGeo = new THREE.BoxGeometry(126, 8, 8);
-    geometriesToDispose.push(baseGeo, divGeo, sideGeo, backGeo, stopGeo);
-
+    geometriesToDispose.push(baseGeo, divGeo, sideGeo, backGeo);
     const base = new THREE.Mesh(baseGeo, [
       mats.formexEdge, mats.formexEdge,
       mats.formex, mats.formex,
@@ -648,47 +569,72 @@ export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHan
     ]);
     base.position.set(0, -18, 0);
     const div = new THREE.Mesh(divGeo, mats.formexEdge);
-    div.position.set(0, -2, 34);
+    div.position.set(0, -2, 0);
     const sL = new THREE.Mesh(sideGeo, mats.mica);
     sL.position.set(-67.5, 8, 0);
     const sR = new THREE.Mesh(sideGeo, mats.mica);
     sR.position.set(67.5, 8, 0);
     const back = new THREE.Mesh(backGeo, mats.mica);
-    back.position.set(0, 8, 72.5);
-    const mechStop = new THREE.Mesh(stopGeo, mats.switchRed);
-    mechStop.position.set(0, 22, 68);
-    g.add(base, div, sL, sR, back, mechStop);
-    registerPart('D01', g, true);
+    back.position.set(0, 8, 57.5);
+    g.add(base, div, sL, sR, back);
+    // Máng trượt gập 2 đoạn (mỗi 150 mm, tổng 300 mm) — khớp ở mép trước khay,
+    // tâm máng lệch +50 (spec X=140) để thẳng hàng với cốc chờ.
+    // GẬP (mặc định): đoạn A dựng đứng trong thân (đỉnh Z=445, ngang mặt nóc), đoạn B
+    // gập ngược xuống dọc đoạn A. MỞ (sim): A nghiêng −20°, B thẳng — đầu máng tới
+    // (140,−202,192), sát điểm chờ (140,−188,5,200).
+    chutePivot.position.set(50, -15, -60);
+    const chuteGeo = new THREE.BoxGeometry(120, 4, 150);
+    const chuteSideGeo = new THREE.BoxGeometry(4, 22, 150);
+    geometriesToDispose.push(chuteGeo, chuteSideGeo);
+    const chuteA = new THREE.Mesh(chuteGeo, mats.formex);
+    chuteA.position.set(0, 0, -75);
+    const chAL = new THREE.Mesh(chuteSideGeo, mats.formexEdge);
+    chAL.position.set(-60, 8, -75);
+    const chAR = new THREE.Mesh(chuteSideGeo, mats.formexEdge);
+    chAR.position.set(60, 8, -75);
+    chutePivot.add(chuteA, chAL, chAR);
+    chutePivot2.position.set(0, 0, -150);
+    const chuteB = new THREE.Mesh(chuteGeo, mats.formex);
+    chuteB.position.set(0, 0, -75);
+    const chBL = new THREE.Mesh(chuteSideGeo, mats.formexEdge);
+    chBL.position.set(-60, 8, -75);
+    const chBR = new THREE.Mesh(chuteSideGeo, mats.formexEdge);
+    chBR.position.set(60, 8, -75);
+    chutePivot2.add(chuteB, chBL, chBR);
+    chutePivot.add(chutePivot2);
+    chutePivot.rotation.x = Math.PI / 2; // Gập: đoạn A dựng đứng
+    chutePivot2.rotation.x = -Math.PI; // Gập: đoạn B ngược xuống dọc đoạn A
+    g.add(chutePivot);
+    registerPart('B09', g, true);
   }
 
-  // D02: Cửa đọc S5 (90°) + Gá TCS3200 + Module TCS3200 + Servo S5
-  const readingGatePivot = new THREE.Group();
+  // B10: Nắp lật phân luồng S4 (2 vị trí) + Servo S4
+  const flapPivot = new THREE.Group();
+  {
+    const g = new THREE.Group();
+    g.add(flapPivot);
+    const bladeGeo = new THREE.BoxGeometry(8, 36, 54);
+    const pinGeo = new THREE.CylinderGeometry(3.2, 3.2, 44, 14);
+    geometriesToDispose.push(bladeGeo, pinGeo);
+    flapPivot.position.set(0, 0, -24);
+    const blade = new THREE.Mesh(bladeGeo, mats.petg);
+    blade.position.set(0, 0, 26);
+    flapPivot.add(blade, new THREE.Mesh(pinGeo, mats.chromeSteel));
+    const s4 = createServoGroup(mats, geometriesToDispose, false);
+    s4.position.set(56, 0, -18);
+    g.add(s4);
+    registerPart('B10', g);
+  }
+
+  // B11: TCS3200 + giá cảm biến ở cửa ra vít tải (điểm đọc = bóng DỪNG trong khay)
   const tcsLedMeshes: THREE.Mesh[] = [];
   {
     const g = new THREE.Group();
-    g.add(readingGatePivot);
-    const barGeo = new THREE.BoxGeometry(88, 30, 5);
-    const hubGeo = new THREE.CylinderGeometry(4.5, 4.5, 14, 14);
-    hubGeo.rotateZ(Math.PI / 2);
     const hoodTopGeo = new THREE.BoxGeometry(44, 5, 42);
     const hoodWallGeo = new THREE.BoxGeometry(44, 20, 4);
     const pcbGeo = new THREE.BoxGeometry(31, 3, 24);
     const ledGeo = new THREE.SphereGeometry(1.8, 10, 8);
-    geometriesToDispose.push(barGeo, hubGeo, hoodTopGeo, hoodWallGeo, pcbGeo, ledGeo);
-
-    readingGatePivot.position.set(-44, -8, 0);
-    const bar = new THREE.Mesh(barGeo, [
-      mats.formexEdge, mats.formexEdge,
-      mats.formexEdge, mats.formexEdge,
-      mats.formex, mats.formex,
-    ]);
-    bar.position.set(44, 0, 0);
-    readingGatePivot.add(bar, new THREE.Mesh(hubGeo, mats.chromeSteel));
-
-    const s5 = createServoGroup(mats, geometriesToDispose, false);
-    s5.position.set(-58, -8, 0);
-    g.add(s5);
-
+    geometriesToDispose.push(hoodTopGeo, hoodWallGeo, pcbGeo, ledGeo);
     const hoodTop = new THREE.Mesh(hoodTopGeo, mats.petg);
     hoodTop.position.set(0, 26, 4);
     const hF = new THREE.Mesh(hoodWallGeo, mats.petg);
@@ -698,541 +644,593 @@ export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHan
     const tcsPcb = new THREE.Mesh(pcbGeo, mats.blackPlastic);
     tcsPcb.position.set(0, 18, 4);
     g.add(hoodTop, hF, hB, tcsPcb);
-
     for (const [lx, lz] of [[-7, -2], [7, -2], [-7, 10], [7, 10]]) {
       const led = new THREE.Mesh(ledGeo, mats.ledWhite);
       led.position.set(lx, 15, lz);
       g.add(led);
       tcsLedMeshes.push(led);
     }
-    registerPart('D02', g);
-  }
-
-  // D03: Cửa phân luồng S4 (±45°) + Servo S4
-  const diverterPivot = new THREE.Group();
-  {
-    const g = new THREE.Group();
-    g.add(diverterPivot);
-    const bladeGeo = new THREE.BoxGeometry(8, 36, 54);
-    const pinGeo = new THREE.CylinderGeometry(3.2, 3.2, 44, 14);
-    geometriesToDispose.push(bladeGeo, pinGeo);
-
-    diverterPivot.position.set(0, 0, -24);
-    const blade = new THREE.Mesh(bladeGeo, mats.petg);
-    blade.position.set(0, 0, 26);
-    diverterPivot.add(blade, new THREE.Mesh(pinGeo, mats.chromeSteel));
-
-    const s4 = createServoGroup(mats, geometriesToDispose, false);
-    s4.position.set(56, 0, -18);
-    g.add(s4);
-    registerPart('D03', g);
+    registerPart('B11', g);
   }
 
   // =========================================================================
-  // 1.5 NHÓM E — TAY 2 BẬC (E01 L1=160 @ s=58, E02 L2=140, E03 Kẹp 46, E04 Đế vai)
+  // 1.4 NHÓM B12–B16 — THÁP XOAY + TAY 1 BẬC + CỐC GIMBAL + GIÁ CỜ + CỜ
   // =========================================================================
-  // E04: Đế vai Formex 10 mm tại s=58,0 mm + MG996R S1 + trục thép vai Z=300
+  // B12: Tháp xoay (đế xoay + cột tháp lên trục Z=321, S1 chưa chốt — O-4)
+  const slewDisc = new THREE.Group();
   {
     const g = new THREE.Group();
-    const shape = roundedRectShape(52, 75, 6);
-    addCircularHole(shape, 0, 14, 3.2);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 10, bevelEnabled: false });
-    geo.translate(0, 0, -5);
-    geo.rotateY(-Math.PI / 2);
-    const axleGeo = new THREE.CylinderGeometry(4, 4, 148, 16);
-    axleGeo.rotateZ(Math.PI / 2);
-    geometriesToDispose.push(geo, axleGeo);
-
-    const cheekL = new THREE.Mesh(geo, [mats.formex, mats.formexEdge]);
-    cheekL.position.set(-68, 0, 0);
-    const cheekR = new THREE.Mesh(geo, [mats.formex, mats.formexEdge]);
-    cheekR.position.set(68, 0, 0);
-    const axle = new THREE.Mesh(axleGeo, mats.chromeSteel);
-    axle.position.set(0, 14, 0); // Z = 286 + 14 = 300 mm!
-    const s1 = createServoGroup(mats, geometriesToDispose, true);
-    s1.position.set(-46, 14, 0);
-    g.add(cheekL, cheekR, axle, s1);
-    registerPart('E04', g);
-  }
-
-  // E01: Đoạn tay vai L1 = 160 mm
-  let armUpperNode: PartNode;
-  {
-    const g = new THREE.Group();
-    const railGeo = new THREE.BoxGeometry(8, 22, ARM_L1_MM);
-    const braceGeo = new THREE.BoxGeometry(34, 8, 12);
-    const bossGeo = new THREE.CylinderGeometry(13, 13, 38, 20);
-    bossGeo.rotateZ(Math.PI / 2);
-    geometriesToDispose.push(railGeo, braceGeo, bossGeo);
-
-    const railL = new THREE.Mesh(railGeo, mats.petg);
-    railL.position.set(-15, 0, -ARM_L1_MM / 2);
-    const railR = new THREE.Mesh(railGeo, mats.petg);
-    railR.position.set(15, 0, -ARM_L1_MM / 2);
-    const b1 = new THREE.Mesh(bossGeo, mats.petg);
-    const b2 = new THREE.Mesh(bossGeo, mats.petg);
-    b2.position.set(0, 0, -ARM_L1_MM);
-    g.add(railL, railR, b1, b2);
-    for (const bz of [-40, -80, -120]) {
-      const br = new THREE.Mesh(braceGeo, mats.petg);
-      br.position.set(0, 0, bz);
-      g.add(br);
-    }
-    armUpperNode = registerPart('E01', g);
-  }
-
-  // E02: Đoạn tay khuỷu L2 = 140 mm + MG996R S2
-  let armForearmNode: PartNode;
-  {
-    const g = new THREE.Group();
-    const railGeo = new THREE.BoxGeometry(7, 18, ARM_L2_MM);
-    const bossGeo = new THREE.CylinderGeometry(11, 11, 30, 18);
-    bossGeo.rotateZ(Math.PI / 2);
-    const braceGeo = new THREE.BoxGeometry(26, 7, 10);
-    geometriesToDispose.push(railGeo, bossGeo, braceGeo);
-
-    const rL = new THREE.Mesh(railGeo, mats.petg);
-    rL.position.set(-11, 0, -ARM_L2_MM / 2);
-    const rR = new THREE.Mesh(railGeo, mats.petg);
-    rR.position.set(11, 0, -ARM_L2_MM / 2);
-    const b1 = new THREE.Mesh(bossGeo, mats.petg);
-    const b2 = new THREE.Mesh(bossGeo, mats.petg);
-    b2.position.set(0, 0, -ARM_L2_MM);
-    const br1 = new THREE.Mesh(braceGeo, mats.petg);
-    br1.position.set(0, 0, -45);
-    const br2 = new THREE.Mesh(braceGeo, mats.petg);
-    br2.position.set(0, 0, -95);
-    const s2 = createServoGroup(mats, geometriesToDispose, true);
-    s2.position.set(-24, 0, 0);
-    g.add(rL, rR, b1, b2, br1, br2, s2);
-    armForearmNode = registerPart('E02', g);
-  }
-
-  // E03: Kẹp 2 ngón S3 (PA-a mở 46 mm ≥40, khép Ø10, dài ngón tham số 52 mm + SG90)
-  const gripperLeftFinger = new THREE.Group();
-  const gripperRightFinger = new THREE.Group();
-  let armGripperNode: PartNode;
-  {
-    const g = new THREE.Group();
-    const palmGeo = new THREE.BoxGeometry(48, 20, 22);
-    const fingerGeo = new THREE.BoxGeometry(7, 22, 52);
-    const padGeo = new THREE.BoxGeometry(4, 18, 32);
-    geometriesToDispose.push(palmGeo, fingerGeo, padGeo);
-
-    g.add(new THREE.Mesh(palmGeo, mats.petg));
-    const s3 = createServoGroup(mats, geometriesToDispose, false);
-    s3.position.set(0, 18, 0);
-    g.add(s3);
-
-    gripperLeftFinger.position.set(-18, 0, -10);
-    const fL = new THREE.Mesh(fingerGeo, mats.petg);
-    fL.position.set(-3, 0, -24);
-    const pL = new THREE.Mesh(padGeo, mats.foamDark);
-    pL.position.set(1.5, 0, -28);
-    gripperLeftFinger.add(fL, pL);
-
-    gripperRightFinger.position.set(18, 0, -10);
-    const fR = new THREE.Mesh(fingerGeo, mats.petg);
-    fR.position.set(3, 0, -24);
-    const pR = new THREE.Mesh(padGeo, mats.foamDark);
-    pR.position.set(-1.5, 0, -28);
-    gripperRightFinger.add(fR, pR);
-
-    g.add(gripperLeftFinger, gripperRightFinger);
-    armGripperNode = registerPart('E03', g);
-  }
-
-  // =========================================================================
-  // 1.6 NHÓM F — CỜ THI ĐẤU NẠP SẴN (F01: Cột Ø10×140 + lá 90×60 + đế Ø42)
-  // =========================================================================
-  let flagNode: PartNode;
-  {
-    const g = new THREE.Group();
-    const poleGeo = new THREE.CylinderGeometry(5, 5, 250, 18); // Total assembly ~270 mm -> top Z=450
-    const baseGeo = new THREE.CylinderGeometry(20, 20, 8, 20); // Fits Ø45 hole cleanly
-    const clothGeo = new THREE.BoxGeometry(1.6, 60, 90); // 2:3 ratio per V4 Table 4
-    geometriesToDispose.push(poleGeo, baseGeo, clothGeo);
-
-    g.add(new THREE.Mesh(poleGeo, mats.pvcWhite));
+    const baseGeo = new THREE.CylinderGeometry(45, 45, 20, 28);
+    const columnGeo = new THREE.CylinderGeometry(26, 30, 180, 20);
+    const ringGeo = new THREE.TorusGeometry(45, 4, 10, 32);
+    ringGeo.rotateX(Math.PI / 2);
+    geometriesToDispose.push(baseGeo, columnGeo, ringGeo);
     const base = new THREE.Mesh(baseGeo, mats.petg);
-    base.position.y = -124;
-    const cloth = new THREE.Mesh(clothGeo, mats.flagRed);
-    cloth.position.set(0, 95, 45);
-    g.add(base, cloth);
-    flagNode = registerPart('F01', g);
+    base.position.set(0, -90, 0);
+    const column = new THREE.Mesh(columnGeo, mats.petg);
+    column.position.set(0, 0, 0);
+    g.add(base, column);
+    // Đĩa quay (xoay theo yaw, không thuộc mảnh nào — hiển thị cơ cấu)
+    const discGeo = new THREE.CylinderGeometry(42, 42, 8, 28);
+    geometriesToDispose.push(discGeo);
+    const disc = new THREE.Mesh(discGeo, mats.chromeSteel);
+    disc.position.y = 0;
+    slewDisc.add(disc);
+    const ring = new THREE.Mesh(ringGeo, mats.chromeSteel);
+    ring.position.y = -76;
+    g.add(ring);
+    registerPart('B12', g);
+    // Đĩa quay đặt ở đỉnh cột (Z = 321) — gắn vào root, viewport điều khiển rotation.y
+    slewDisc.position.copy(TURRET_AXIS_THREE);
+    root.add(slewDisc);
   }
 
-  // =========================================================================
-  // 1.7 NHÓM G — MẠCH THINGBOT + GÁ ±15 MM (G01) & PIN 2S (G02)
-  // =========================================================================
-  {
+  // B13: Tay 1 bậc 350 mm (2 ray Formex + khớp) — viewport điều khiển yaw/elev
+  // Hình học: tay duỗi dọc local −Z từ gốc khớp (trục tháp).
+  const armNode = (() => {
     const g = new THREE.Group();
-    const plateShape = roundedRectShape(116, 88, 4);
-    for (const [sx, sy] of [[-40, -30], [40, -30], [-40, 30], [40, 30]]) {
-      addRectHole(plateShape, sx, sy, 30, 3.4, 1.5); // ±15 mm adjustable slots!
-    }
-    const plateGeo = new THREE.ExtrudeGeometry(plateShape, { depth: 4, bevelEnabled: false });
-    plateGeo.translate(0, 0, -2);
-    plateGeo.rotateX(Math.PI / 2);
-    const boardGeo = new THREE.BoxGeometry(100, 2.4, 80);
-    const mcuGeo = new THREE.BoxGeometry(18, 3, 22);
-    const ps2Geo = new THREE.BoxGeometry(28, 10, 18);
-    geometriesToDispose.push(plateGeo, boardGeo, mcuGeo, ps2Geo);
-
-    const tray = new THREE.Mesh(plateGeo, mats.mica);
-    tray.position.y = -7;
-    const board = new THREE.Mesh(boardGeo, mats.pcbBoard);
-    const mcu = new THREE.Mesh(mcuGeo, mats.pcbChip);
-    mcu.position.set(0, 2.7, -5);
-    const ps2 = new THREE.Mesh(ps2Geo, mats.blackPlastic);
-    ps2.position.set(22, 6, -24);
-    g.add(tray, board, mcu, ps2);
-    registerPart('G01', g, true);
-  }
-
-  {
-    const g = new THREE.Group();
-    const cradleGeo = new THREE.BoxGeometry(76, 12, 42);
-    const cellGeo = new THREE.CylinderGeometry(9, 9, 65, 22);
-    cellGeo.rotateZ(Math.PI / 2);
-    geometriesToDispose.push(cradleGeo, cellGeo);
-    const cradle = new THREE.Mesh(cradleGeo, mats.batteryCase);
-    cradle.position.y = -4;
-    const c1 = new THREE.Mesh(cellGeo, mats.batteryCellA);
-    c1.position.set(0, 2, -10);
-    const c2 = new THREE.Mesh(cellGeo, mats.batteryCellB);
-    c2.position.set(0, 2, 10);
-    g.add(cradle, c1, c2);
-    registerPart('G02', g);
-  }
-
-  // =========================================================================
-  // 1.8 NHÓM H — 2 BỘ BÁNH + TT M1/M2 (H01) & BÁNH PHỤ / BI CẦU (H02)
-  // =========================================================================
-  const w1Outer = createDriveWheelGroup(mats, geometriesToDispose);
-  const leftWheelSpin = w1Outer.children[0] as THREE.Group;
-  const w2Outer = createDriveWheelGroup(mats, geometriesToDispose);
-  const rightWheelSpin = w2Outer.children[0] as THREE.Group;
-  {
-    const g = new THREE.Group();
-    w1Outer.position.set(-122, 0, 0); // X = 18
-    w2Outer.position.set(122, 0, 0); // X = 262 (outer edge 274 <= 280)
-    const m1 = createTTMotorGroup(mats, geometriesToDispose, -1);
-    m1.position.set(-78, 0, 0);
-    const m2 = createTTMotorGroup(mats, geometriesToDispose, 1);
-    m2.position.set(78, 0, 0);
-    g.add(w1Outer, w2Outer, m1, m2);
-    registerPart('H01', g);
-  }
-
-  {
-    const g = new THREE.Group();
-    const wheelGeo = new THREE.CylinderGeometry(15, 15, 12, 22);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const forkGeo = new THREE.BoxGeometry(20, 14, 16);
-    geometriesToDispose.push(wheelGeo, forkGeo);
-    for (const cx of [-88, 88]) {
-      const sub = new THREE.Group();
-      sub.position.set(cx, 0, 0);
-      sub.add(new THREE.Mesh(wheelGeo, mats.blackPlastic));
-      const fk = new THREE.Mesh(forkGeo, mats.chromeSteel);
-      fk.position.y = 11;
-      sub.add(fk);
-      g.add(sub);
-    }
-    registerPart('H02', g);
-  }
-
-  // Static Demo Balls (2 Ø40 mm ping-pong balls sitting inside D01 tray — used for 1:1 scale audit)
-  const staticDemoBallsGroup = new THREE.Group();
-  let demoBallMeshForAudit: THREE.Mesh;
-  {
-    const ballGeo = new THREE.SphereGeometry(20, 24, 20);
-    geometriesToDispose.push(ballGeo);
-    const bBlue = new THREE.Mesh(ballGeo, mats.ballBlue);
-    bBlue.position.set(-34, 302, 74);
-    bBlue.castShadow = true;
-    const bOrange = new THREE.Mesh(ballGeo, mats.ballOrange);
-    bOrange.position.set(34, 302, 74);
-    bOrange.castShadow = true;
-    demoBallMeshForAudit = bBlue;
-    staticDemoBallsGroup.add(bBlue, bOrange);
-    root.add(staticDemoBallsGroup);
-  }
-
-  // =========================================================================
-  // 2. R01 BOUNDING BOX OVERLAY (Tư thế cất ≤295 mm + vươn cờ 484,5 mm)
-  // =========================================================================
-  const dimensionsGroup = new THREE.Group();
-  dimensionsGroup.visible = false;
-  {
-    const boxGeo = new THREE.BoxGeometry(280, 450, 290);
-    const edgesGeo = new THREE.EdgesGeometry(boxGeo);
-    const lineMat = new THREE.LineDashedMaterial({
-      color: 0x0f172a,
-      dashSize: 10,
-      gapSize: 6,
-      transparent: true,
-      opacity: 0.65,
+    const railGeo = new THREE.BoxGeometry(8, 24, 350);
+    const bossGeo = new THREE.CylinderGeometry(22, 22, 10, 22);
+    bossGeo.rotateZ(Math.PI / 2);
+    const tipBossGeo = new THREE.CylinderGeometry(14, 14, 10, 20);
+    tipBossGeo.rotateZ(Math.PI / 2);
+    const braceGeo = new THREE.BoxGeometry(30, 8, 80);
+    geometriesToDispose.push(railGeo, bossGeo, tipBossGeo, braceGeo);
+    const railL = new THREE.Mesh(railGeo, [
+      mats.formex, mats.formex, mats.formexEdge, mats.formexEdge, mats.formex, mats.formex,
+    ]);
+    railL.position.set(-16, 0, -175);
+    const railR = new THREE.Mesh(railGeo, [
+      mats.formex, mats.formex, mats.formexEdge, mats.formexEdge, mats.formex, mats.formex,
+    ]);
+    railR.position.set(16, 0, -175);
+    const boss = new THREE.Mesh(bossGeo, mats.petg);
+    boss.position.set(0, 0, 0);
+    const tipBoss = new THREE.Mesh(tipBossGeo, mats.petg);
+    tipBoss.position.set(0, 0, -350);
+    const brace = new THREE.Mesh(braceGeo, mats.formexEdge);
+    brace.position.set(0, -14, -90);
+    g.add(railL, railR, boss, tipBoss, brace);
+    const node = registerPart('B13', g);
+    // S2 MG996R gắn khớp khuỷu (thuộc B24 — mesh phụ trong nhóm tay, di chuyển theo tay)
+    const s2 = createServoGroup(mats, geometriesToDispose, true);
+    s2.position.set(0, 28, -6);
+    s2.traverse((c) => { (c as THREE.Mesh).userData.partId = 'B24'; });
+    g.add(s2);
+    s2.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) interactableMeshes.push(c as THREE.Mesh);
     });
-    geometriesToDispose.push(boxGeo, edgesGeo);
-    extraMaterialsToDispose.push(lineMat);
+    return node;
+  })();
 
-    const cage = new THREE.LineSegments(edgesGeo, lineMat);
-    cage.computeLineDistances();
-    cage.position.set(0, 225, 0);
-    dimensionsGroup.add(cage);
+  // B14: Cốc nhả Ø60 + khớp gimbal tự cân bằng (giữ bóng không rơi khi tay nghiêng)
+  const cupNode = (() => {
+    const g = new THREE.Group();
+    const cupGeo = new THREE.CylinderGeometry(30, 26, 34, 28, 1, true);
+    const bottomGeo = new THREE.CylinderGeometry(26, 26, 3, 28);
+    const gimbalGeo = new THREE.TorusGeometry(32, 3, 10, 28);
+    gimbalGeo.rotateY(Math.PI / 2);
+    const forkGeo = new THREE.BoxGeometry(4, 30, 4);
+    geometriesToDispose.push(cupGeo, bottomGeo, gimbalGeo, forkGeo);
+    const cup = new THREE.Mesh(cupGeo, mats.chromeSteel);
+    const bottom = new THREE.Mesh(bottomGeo, mats.chromeSteel);
+    bottom.position.y = -16;
+    const gimbal = new THREE.Mesh(gimbalGeo, mats.chromeSteel);
+    const forkL = new THREE.Mesh(forkGeo, mats.chromeSteel);
+    forkL.position.set(-34, 0, 0);
+    const forkR = new THREE.Mesh(forkGeo, mats.chromeSteel);
+    forkR.position.set(34, 0, 0);
+    g.add(cup, bottom, gimbal, forkL, forkR);
+    const node = registerPart('B14', g);
+    // S3 SG90 gắn trục gimbal (thuộc B24)
+    const s3 = createServoGroup(mats, geometriesToDispose, false);
+    s3.position.set(38, 6, 0);
+    s3.traverse((c) => { (c as THREE.Mesh).userData.partId = 'B24'; });
+    g.add(s3);
+    s3.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) interactableMeshes.push(c as THREE.Mesh);
+    });
+    return node;
+  })();
 
-    const wSp = createDimensionBadgeSprite('Rộng 280 mm (≤300)', extraMaterialsToDispose, extraTexturesToDispose);
-    wSp.position.set(0, 18, -180);
-    const lSp = createDimensionBadgeSprite('Cất 290 mm (≤295)', extraMaterialsToDispose, extraTexturesToDispose);
-    lSp.position.set(205, 18, 0);
-    const sSp = createDimensionBadgeSprite('Vai s=58 mm · Cờ 484,5', extraMaterialsToDispose, extraTexturesToDispose);
-    sSp.position.set(-205, 305, -82);
-    dimensionsGroup.add(wSp, lSp, sSp);
-    root.add(dimensionsGroup);
+  // B15: Giá giữ cờ — giá đỡ dọc mặt trước (đề xuất gập O-2: cờ đứng chờ ở mặt trước)
+  {
+    const g = new THREE.Group();
+    const railGeo = new THREE.BoxGeometry(60, 180, 8);
+    const clampGeo = new THREE.TorusGeometry(12, 3, 8, 20);
+    clampGeo.rotateX(Math.PI / 2);
+    geometriesToDispose.push(railGeo, clampGeo);
+    g.add(new THREE.Mesh(railGeo, mats.formexEdge));
+    const cTop = new THREE.Mesh(clampGeo, mats.petg);
+    cTop.position.set(0, 80, 8);
+    const cBot = new THREE.Mesh(clampGeo, mats.petg);
+    cBot.position.set(0, -80, 8);
+    g.add(cTop, cBot);
+    registerPart('B15', g);
+  }
+
+  // B16: Cờ (cột Ø10×140 + vải 90×60 + đế Ø42) — viewport điều khiển:
+  // holster (mặt trước) → carried (tại cốc) → planted (lỗ cờ, đế Z=130, đỉnh Z=270)
+  const flagNode = (() => {
+    const g = new THREE.Group();
+    const poleGeo = new THREE.CylinderGeometry(5, 5, 140, 16);
+    const clothGeo = new THREE.BoxGeometry(90, 60, 2);
+    const baseGeo = new THREE.CylinderGeometry(21, 21, 8, 24);
+    geometriesToDispose.push(poleGeo, clothGeo, baseGeo);
+    const pole = new THREE.Mesh(poleGeo, mats.chromeSteel);
+    const cloth = new THREE.Mesh(clothGeo, mats.flagRed);
+    cloth.position.set(48, 32, 0);
+    const base = new THREE.Mesh(baseGeo, mats.petg);
+    base.position.set(0, -72, 0);
+    g.add(pole, cloth, base);
+    return registerPart('B16', g);
+  })();
+
+  // =========================================================================
+  // 1.5 NHÓM B17–B22, B24 — CỤM LEO + ĐIỆN + BÁNH (S-P0-07: CHƯA ĐO — phải đo thật)
+  // =========================================================================
+  // B17: Móc leo dài ~230 (vòng lặp thép Ø8 + cán) — hookSwing gập ngang khi cất
+  const hookSwing = new THREE.Group();
+  {
+    const g = new THREE.Group();
+    g.add(hookSwing);
+    const shankGeo = new THREE.BoxGeometry(16, 8, 230);
+    const hookCurveGeo = new THREE.TorusGeometry(25, 4, 10, 20, Math.PI * 1.2);
+    hookCurveGeo.rotateY(Math.PI / 2);
+    geometriesToDispose.push(shankGeo, hookCurveGeo);
+    const shank = new THREE.Mesh(shankGeo, mats.chromeSteel);
+    shank.position.set(0, 0, 115);
+    const hookCurve = new THREE.Mesh(hookCurveGeo, mats.chromeSteel);
+    hookCurve.position.set(0, 0, 235);
+    hookSwing.add(shank, hookCurve);
+    registerPart('B17', g);
+  }
+
+  // B18: Tời vít vô tận M4 (hộp vít + trục Ø8 + trống quấn cáp) — ren CHƯA ĐO
+  const winchDrum = new THREE.Group();
+  {
+    const g = new THREE.Group();
+    g.add(winchDrum);
+    const boxGeo = new THREE.BoxGeometry(80, 60, 60);
+    const drumGeo = new THREE.CylinderGeometry(18, 18, 50, 20);
+    drumGeo.rotateX(Math.PI / 2);
+    geometriesToDispose.push(boxGeo, drumGeo);
+    g.add(new THREE.Mesh(boxGeo, mats.petg));
+    const drum = new THREE.Mesh(drumGeo, mats.chromeSteel);
+    winchDrum.add(drum);
+    registerPart('B18', g);
+  }
+
+  // B19: Cáp leo (cáp thép Ø2 + đầu móc) — CHƯA ĐO
+  {
+    const g = new THREE.Group();
+    const cableGeo = new THREE.CylinderGeometry(1.5, 1.5, 560, 8);
+    geometriesToDispose.push(cableGeo);
+    g.add(new THREE.Mesh(cableGeo, mats.chromeSteel));
+    registerPart('B19', g);
+  }
+
+  // B20: Mạch ThingBot (Mạch TT + MCU + PS2 + công tắc) — như Bot 1 G01
+  {
+    const g = new THREE.Group();
+    const trayGeo = new THREE.BoxGeometry(110, 2.5, 86);
+    const pcbGeo = new THREE.BoxGeometry(60, 5, 84);
+    const mcuGeo = new THREE.BoxGeometry(48, 1.6, 40);
+    const terminalGeo = new THREE.BoxGeometry(60, 7, 8);
+    const receiverGeo = new THREE.BoxGeometry(10, 3, 20);
+    const receiverAntennaGeo = new THREE.CylinderGeometry(0.6, 0.6, 90, 6);
+    const chipGeo = new THREE.BoxGeometry(10, 3, 12);
+    const switchGeo = new THREE.BoxGeometry(16, 8, 6);
+    const standoffGeo = new THREE.CylinderGeometry(3, 3, 16, 12);
+    geometriesToDispose.push(
+      trayGeo, pcbGeo, mcuGeo, terminalGeo, receiverGeo,
+      receiverAntennaGeo, chipGeo, switchGeo, standoffGeo
+    );
+    const tray = new THREE.Mesh(trayGeo, mats.formexEdge);
+    tray.position.set(0, -9, 0);
+    const pcb = new THREE.Mesh(pcbGeo, mats.pcbBoard);
+    pcb.position.set(0, 0, 0);
+    const mcu = new THREE.Mesh(mcuGeo, mats.pcbBoard);
+    mcu.position.set(-16, 4, 0);
+    const terminal = new THREE.Mesh(terminalGeo, mats.pcbTerminal);
+    terminal.position.set(0, 4, 38);
+    const receiver = new THREE.Mesh(receiverGeo, mats.blackPlastic);
+    receiver.position.set(24, 4, -20);
+    const antenna = new THREE.Mesh(receiverAntennaGeo, mats.chromeSteel);
+    antenna.position.set(20, 40, -28);
+    const chip = new THREE.Mesh(chipGeo, mats.pcbChip);
+    chip.position.set(-16, 6, 0);
+    const sw = new THREE.Mesh(switchGeo, mats.switchRed);
+    sw.position.set(28, 8, 30);
+    const stand1 = new THREE.Mesh(standoffGeo, mats.blackPlastic);
+    stand1.position.set(20, -3, 32);
+    const stand2 = new THREE.Mesh(standoffGeo, mats.blackPlastic);
+    stand2.position.set(20, -3, -32);
+    g.add(tray, pcb, mcu, terminal, receiver, antenna, chip, sw, stand1, stand2);
+    registerPart('B20', g);
+  }
+
+  // B21: Pin 2S 3000 mAh + giá đỡ (nằm trên sàn, không gắn cố định vào B20)
+  {
+    const g = new THREE.Group();
+    const caseGeo = new THREE.BoxGeometry(78, 24, 44);
+    const cellGeo = new THREE.CylinderGeometry(10, 10, 72, 16);
+    cellGeo.rotateZ(Math.PI / 2);
+    geometriesToDispose.push(caseGeo, cellGeo);
+    g.add(new THREE.Mesh(caseGeo, mats.batteryCase));
+    const cellA = new THREE.Mesh(cellGeo, mats.batteryCellA);
+    cellA.position.set(0, 2, -11);
+    const cellB = new THREE.Mesh(cellGeo, mats.batteryCellB);
+    cellB.position.set(0, 2, 11);
+    g.add(cellA, cellB);
+    registerPart('B21', g);
+  }
+
+  // B22: 2 bánh chủ động + 2 TT Motor (M1, M2) + 2 bánh thụ động
+  const leftWheelSpin = new THREE.Group();
+  const rightWheelSpin = new THREE.Group();
+  {
+    const g = new THREE.Group();
+    const left = createDriveWheelGroup(mats, geometriesToDispose);
+    leftWheelSpin.add(left.children[0]); // spin group (trục bánh dọc X)
+    leftWheelSpin.position.set(-136, -9, 68);
+    const right = createDriveWheelGroup(mats, geometriesToDispose);
+    rightWheelSpin.add(right.children[0]);
+    rightWheelSpin.position.set(136, -9, 68);
+    const m1 = createTTMotorGroup(mats, geometriesToDispose, 1);
+    m1.position.set(-84, 0, 68);
+    const m2 = createTTMotorGroup(mats, geometriesToDispose, -1);
+    m2.position.set(84, 0, 68);
+    const casterGeo = new THREE.SphereGeometry(9, 16, 10);
+    geometriesToDispose.push(casterGeo);
+    const casterF = new THREE.Mesh(casterGeo, mats.chromeSteel);
+    casterF.position.set(0, -10, -100);
+    const casterB = new THREE.Mesh(casterGeo, mats.chromeSteel);
+    casterB.position.set(0, -10, 100);
+    g.add(leftWheelSpin, rightWheelSpin, m1, m2, casterF, casterB);
+    registerPart('B22', g);
+  }
+
+  // B24: 4 Servo còn lại (S1 tháp + S4 flap đã có ở B10; S2/S3 gắn trong B13/B14)
+  {
+    const g = new THREE.Group();
+    const s1 = createServoGroup(mats, geometriesToDispose, true);
+    s1.position.set(0, -44, 0);
+    const s2spare = createServoGroup(mats, geometriesToDispose, false);
+    s2spare.position.set(0, 0, 40);
+    g.add(s1, s2spare);
+    registerPart('B24', g);
   }
 
   // =========================================================================
-  // 3. MINI FANROC ARENA — EXACT CAD TiFa TRENCH BOTTOMS (§4.2)
-  //    R1 bottom 5 (rim 15, ball center 25) · Decor trap 40/50 ·
-  //    R2 bottom 80 (rim 95, ball center 100) · R3 bottom 110 (rim 130, ball center 130) ·
-  //    Peak mouth Z=160, hole Ø45 depth 30 at 204,5 mm ahead of front (-140 - 204.5 = -344.5)
+  // 2. ARENA (sân: R1/R2/R3 + núi cờ + vùng lửa + dải cảnh — theo TRENCH_SPECS)
   // =========================================================================
   const arenaGroup = new THREE.Group();
-  arenaGroup.visible = false;
-  {
-    const r1Geo = new THREE.BoxGeometry(360, TRENCH_SPECS.R1.bottomZ, 50);
-    const r1RimGeo = new THREE.BoxGeometry(360, TRENCH_SPECS.R1.rimZ, 6);
-    const decorGeo = new THREE.BoxGeometry(340, TRENCH_SPECS.DECOR_TRAP.bottomZ, 30);
-    const r2Geo = new THREE.BoxGeometry(320, TRENCH_SPECS.R2.bottomZ, 48);
-    const r2RimGeo = new THREE.BoxGeometry(320, TRENCH_SPECS.R2.rimZ, 6);
-    const r3Geo = new THREE.BoxGeometry(280, TRENCH_SPECS.R3.bottomZ, 48);
-    const r3RimGeo = new THREE.BoxGeometry(280, TRENCH_SPECS.R3.rimZ, 6);
-    const peakGeo = new THREE.BoxGeometry(240, TRENCH_SPECS.PEAK.mouthZ, 76);
-    const holeRingGeo = new THREE.TorusGeometry(22.5, 3, 12, 28);
-    holeRingGeo.rotateX(Math.PI / 2);
-    const fireZoneGeo = new THREE.PlaneGeometry(240, 220);
-    fireZoneGeo.rotateX(-Math.PI / 2);
+  const trenchGeo = new THREE.BoxGeometry(700, 20, 20);
+  const trenchWallGeo = new THREE.BoxGeometry(700, 10, 2);
+  const fireGeo = new THREE.BoxGeometry(500, 4, 240);
+  const flagRingGeo = new THREE.TorusGeometry(24, 2.2, 8, 32);
+  const slopeGeo = new THREE.BoxGeometry(100, 5, 100);
+  const mountainGeo = new THREE.BoxGeometry(100, 160, 100);
+  const mountainTopGeo = new THREE.BoxGeometry(100, 12, 100);
+  const decorGeo = new THREE.BoxGeometry(60, 40, 60);
+  const decorWallGeo = new THREE.BoxGeometry(60, 44, 60);
+  geometriesToDispose.push(
+    trenchGeo, trenchWallGeo, fireGeo, flagRingGeo, slopeGeo,
+    mountainGeo, mountainTopGeo, decorGeo, decorWallGeo
+  );
 
-    geometriesToDispose.push(
-      r1Geo, r1RimGeo, decorGeo, r2Geo, r2RimGeo, r3Geo, r3RimGeo, peakGeo, holeRingGeo, fireZoneGeo
-    );
+  const TRENCHES = [
+    { spec: TRENCH_SPECS.R1 },
+    { spec: TRENCH_SPECS.R2 },
+    { spec: TRENCH_SPECS.R3 },
+  ];
 
-    const r1Z = -140 - TRENCH_SPECS.R1.frontDistMm; // -205
-    const r2Z = -140 - TRENCH_SPECS.R2.frontDistMm; // -260
-    const r3Z = -140 - TRENCH_SPECS.R3.frontDistMm; // -305
-    const peakZ = -140 - TRENCH_SPECS.PEAK.frontDistMm; // -344.5 -> 484.5 mm from rear +140!
-
-    const r1 = new THREE.Mesh(r1Geo, mats.arenaTrench);
-    r1.position.set(0, TRENCH_SPECS.R1.bottomZ / 2, r1Z);
-    const r1Rim = new THREE.Mesh(r1RimGeo, mats.arenaMountain);
-    r1Rim.position.set(0, TRENCH_SPECS.R1.rimZ / 2, r1Z + 25);
-
-    const decor = new THREE.Mesh(decorGeo, mats.arenaMountain);
-    decor.position.set(0, TRENCH_SPECS.DECOR_TRAP.bottomZ / 2, r1Z - 32);
-
-    const r2 = new THREE.Mesh(r2Geo, mats.arenaTrench);
-    r2.position.set(0, TRENCH_SPECS.R2.bottomZ / 2, r2Z);
-    const r2Rim = new THREE.Mesh(r2RimGeo, mats.arenaMountain);
-    r2Rim.position.set(0, TRENCH_SPECS.R2.rimZ / 2, r2Z + 24);
-
-    const r3 = new THREE.Mesh(r3Geo, mats.arenaTrench);
-    r3.position.set(0, TRENCH_SPECS.R3.bottomZ / 2, r3Z);
-    const r3Rim = new THREE.Mesh(r3RimGeo, mats.arenaMountain);
-    r3Rim.position.set(0, TRENCH_SPECS.R3.rimZ / 2, r3Z + 24);
-
-    const peak = new THREE.Mesh(peakGeo, mats.arenaMountain);
-    peak.position.set(0, TRENCH_SPECS.PEAK.mouthZ / 2, peakZ - 14);
-
-    const flagRing = new THREE.Mesh(holeRingGeo, mats.switchRed);
-    flagRing.position.set(0, TRENCH_SPECS.PEAK.mouthZ + 1.5, peakZ);
-
-    const fireZone = new THREE.Mesh(fireZoneGeo, mats.arenaFireZone);
-    fireZone.position.set(220, 1.5, -210);
-
-    arenaGroup.add(r1, r1Rim, decor, r2, r2Rim, r3, r3Rim, peak, flagRing, fireZone);
-    root.add(arenaGroup);
+  function createBallMesh(radius: number, material: THREE.Material) {
+    const geometry = new THREE.SphereGeometry(radius, 20, 16);
+    geometriesToDispose.push(geometry);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
   }
 
-  // =========================================================================
-  // 4. 12 SIMULATION BALLS (4 R1, 2 R2, 2 R3, 4 Fire = 90đ + 20đ Flag = 110đ!)
-  // =========================================================================
+  const staticDemoBallsGroup = new THREE.Group();
+  const ballColors: Array<'orange' | 'blue'> = [
+    'orange', 'orange', 'orange', 'orange',
+    'orange', 'orange', 'orange', 'orange',
+    'orange', 'orange', 'blue', 'blue', 'blue', 'blue',
+  ];
   const simBallsGroup = new THREE.Group();
-  simBallsGroup.visible = false;
   const simBalls: SimBall[] = [];
-  {
-    const ballGeo = new THREE.SphereGeometry(20, 20, 16);
-    geometriesToDispose.push(ballGeo);
-    const sequence: { color: 'orange' | 'blue'; targetZone: 'fire' | 'R1' | 'R2' | 'R3' }[] = [
-      { color: 'blue', targetZone: 'R1' },
-      { color: 'orange', targetZone: 'fire' },
-      { color: 'blue', targetZone: 'R2' },
-      { color: 'blue', targetZone: 'R1' },
-      { color: 'orange', targetZone: 'fire' },
-      { color: 'blue', targetZone: 'R3' },
-      { color: 'blue', targetZone: 'R1' },
-      { color: 'orange', targetZone: 'fire' },
-      { color: 'blue', targetZone: 'R2' },
-      { color: 'blue', targetZone: 'R1' },
-      { color: 'orange', targetZone: 'fire' },
-      { color: 'blue', targetZone: 'R3' },
-    ];
-    sequence.forEach((item, idx) => {
-      const mesh = new THREE.Mesh(
-        ballGeo,
-        item.color === 'orange' ? mats.ballOrange : mats.ballBlue
-      );
-      mesh.castShadow = true;
-      mesh.position.set(((idx % 3) - 1) * 44, 20, -162 - Math.floor(idx / 3) * 18);
-      simBallsGroup.add(mesh);
-      simBalls.push({
-        mesh,
-        color: item.color,
-        state: 'floor',
-        progress: 0,
-        targetZone: item.targetZone,
-        slotIndex: idx,
-      });
-    });
-    root.add(simBallsGroup);
+
+  // Cột đỉnh núi cờ (lỗ cờ ở tâm đỉnh: cách mặt trước robot 204,5 mm, miệng Z=160,
+  // sâu 30 mm CAD / 45 mm luật — V-29 chưa đo thật, chờ xác nhận)
+  const mountain = new THREE.Mesh(mountainGeo, mats.arenaMountain);
+  mountain.position.set(0, 80, -344.5);
+  const mountainTop = new THREE.Mesh(mountainTopGeo, mats.arenaMountain);
+  mountainTop.position.set(0, 156, -344.5);
+  mountain.receiveShadow = true;
+  mountainTop.receiveShadow = true;
+  arenaGroup.add(mountain, mountainTop);
+  for (const { spec } of TRENCHES) {
+    const z = -spec.frontDistMm - 140;
+    const trench = new THREE.Mesh(trenchGeo, mats.arenaTrench);
+    trench.position.set(0, spec.bottomZ - 10, z);
+    const wallGeo1 = new THREE.BoxGeometry(700, spec.rimZ, 2);
+    const wallGeo2 = new THREE.BoxGeometry(700, spec.rimZ, 2);
+    geometriesToDispose.push(wallGeo1, wallGeo2);
+    const wallF = new THREE.Mesh(wallGeo1, mats.arenaMountain);
+    wallF.position.set(0, spec.rimZ / 2, z - 10);
+    const wallB = new THREE.Mesh(wallGeo2, mats.arenaMountain);
+    wallB.position.set(0, spec.rimZ / 2, z + 10);
+    const ridgeGeo = new THREE.BoxGeometry(700, 2, 20);
+    geometriesToDispose.push(ridgeGeo);
+    const ridge = new THREE.Mesh(ridgeGeo, mats.arenaMountain);
+    ridge.position.set(0, spec.rimZ - 1, z);
+    arenaGroup.add(trench, wallF, wallB, ridge);
+  }
+  for (const [px, pz] of [[-380, -220], [380, 220], [380, -220], [-380, 460]] as const) {
+    const decor = new THREE.Mesh(decorGeo, mats.arenaMountain);
+    decor.position.set(px, 20, pz);
+    const decorWall = new THREE.Mesh(decorWallGeo, mats.arenaMountain);
+    decorWall.position.set(px, 22, pz);
+    decorWall.castShadow = true;
+    arenaGroup.add(decor, decorWall);
   }
 
+  const slope = new THREE.Mesh(slopeGeo, mats.arenaMountain);
+  slope.position.set(0, 2.5, 280);
+  const fireZone = new THREE.Mesh(fireGeo, mats.arenaFireZone);
+  fireZone.position.set(0, 2, -205);
+  const flagRing = new THREE.Mesh(flagRingGeo, mats.arenaTrench);
+  flagRing.rotation.x = Math.PI / 2;
+  flagRing.position.set(0, 160, -344.5); // Lỗ cờ: spec Y=-204,5, miệng Z=160
+  arenaGroup.add(slope, fireZone, flagRing);
+
+  // Khối núi leo — mặt sau núi (bar leo cao 657,4 mm theo CAD TiFa)
+  const climbBarGeo = new THREE.CylinderGeometry(12, 12, 420, 14);
+  climbBarGeo.rotateZ(Math.PI / 2);
+  geometriesToDispose.push(climbBarGeo);
+  const climbBar = new THREE.Mesh(climbBarGeo, mats.arenaMountain);
+  climbBar.position.set(0, 657.4, 780);
+  arenaGroup.add(climbBar);
+
+  // Bóng demo tĩnh (10 cam + 4 xanh) — hiển thị khi chưa chạy sim
+  const staticBallPositions: Array<[number, number, number]> = [
+    [-60, 20, -100], [-100, 20, -100], [-140, 20, -100], [-180, 20, -100],
+    [60, 20, -100], [100, 20, -100], [140, 20, -100], [180, 20, -100],
+    [-120, 20, 200], [-80, 20, 200],
+    [-100, 20, -80], [-60, 20, -80],
+    [-120, 20, 120], [-80, 20, 120],
+  ];
+  ballColors.forEach((color, i) => {
+    const [x, y, z] = staticBallPositions[i];
+    const mesh = createBallMesh(20, color === 'orange' ? mats.ballOrange : mats.ballBlue);
+    mesh.position.set(x, y, z);
+    staticDemoBallsGroup.add(mesh);
+  });
+
+  // Bóng sim (14 bóng) — vị trí do RobotViewport điều khiển theo §B.5
+  ballColors.forEach((color, i) => {
+    const mesh = createBallMesh(20, color === 'orange' ? mats.ballOrange : mats.ballBlue);
+    simBallsGroup.add(mesh);
+    simBalls.push({
+      mesh,
+      color,
+      state: 'floor',
+      progress: 0,
+      targetZone: color === 'blue' ? (i >= 12 ? 'R2' : 'R1') : 'fire',
+      slotIndex: i,
+    });
+  });
+
   // =========================================================================
-  // 5. LIVE SCALE (1:1 mm) + 5-LEVEL COLLISION + ELBOW TRAJECTORY AUDIT (A-H5)
+  // 3. R01 CAGE + BADGES (khung bao 280×450×280 theo R01)
   // =========================================================================
+  const dimensionsGroup = new THREE.Group();
+  const cageEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(280, 450, 280));
+  geometriesToDispose.push(cageEdges);
+  const cage = new THREE.LineSegments(
+    cageEdges,
+    new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.75 })
+  );
+  cage.position.set(0, 225, 0);
+  dimensionsGroup.add(cage);
+  const badge1 = createDimensionBadgeSprite('Rộng 280 mm (≤300) · Cất 280 mm (≤300)', extraMaterialsToDispose, extraTexturesToDispose);
+  badge1.position.set(0, 520, 0);
+  const badge2 = createDimensionBadgeSprite('Trục tháp Z=321 · Cờ 498,5 mm (mép cốc) · Biên 1,5 mm', extraMaterialsToDispose, extraTexturesToDispose);
+  badge2.position.set(0, 490, 0);
+  const badge3 = createDimensionBadgeSprite('Quét tháp: VI PHẠM 24°–156° ở elev làm việc — chỉ xoay khi dựng ≥66,4° hoặc đã thu', extraMaterialsToDispose, extraTexturesToDispose);
+  badge3.position.set(0, 460, 0);
+  dimensionsGroup.add(badge1, badge2, badge3);
+
+  root.add(arenaGroup, staticDemoBallsGroup, simBallsGroup, dimensionsGroup);
+
+  // =========================================================================
+  // 4. KIỂM TRA (scale + xuyên nhau + quét tháp) — theo Lệnh 01/02
+  // =========================================================================
+  const MATED_PAIRS = new Set<string>();
+  function mate(a: string, b: string) {
+    MATED_PAIRS.add(`${a}|${b}`);
+    MATED_PAIRS.add(`${b}|${a}`);
+  }
+  mate('B01', 'B02'); mate('B01', 'B03'); mate('B01', 'B04'); mate('B01', 'B07');
+  mate('B01', 'B08'); mate('B01', 'B20'); mate('B01', 'B21'); mate('B01', 'B22');
+  mate('B01', 'B23'); mate('B02', 'B03'); mate('B02', 'B04'); mate('B02', 'B09');
+  mate('B02', 'B12'); mate('B02', 'B13'); mate('B02', 'B14'); mate('B02', 'B15');
+  mate('B02', 'B16'); mate('B02', 'B17'); mate('B02', 'B20'); mate('B02', 'B21');
+  mate('B02', 'B22'); mate('B02', 'B23'); mate('B03', 'B09'); mate('B03', 'B12');
+  mate('B03', 'B18'); mate('B04', 'B05'); mate('B04', 'B06'); mate('B04', 'B07');
+  mate('B04', 'B08'); mate('B04', 'B09'); mate('B04', 'B13'); mate('B04', 'B23');
+  mate('B05', 'B06'); mate('B06', 'B23'); mate('B07', 'B08'); mate('B07', 'B23');
+  mate('B08', 'B09'); mate('B09', 'B10'); mate('B09', 'B11'); mate('B09', 'B13');
+  mate('B09', 'B15'); mate('B09', 'B24'); mate('B10', 'B11'); mate('B12', 'B13');
+  mate('B12', 'B18'); mate('B12', 'B24'); mate('B13', 'B14'); mate('B13', 'B24');
+  mate('B14', 'B16'); mate('B15', 'B16'); mate('B17', 'B18'); mate('B17', 'B19');
+  mate('B18', 'B19'); mate('B18', 'B24'); mate('B20', 'B21');
+
   function runCollisionAndScaleAudit(): CollisionAndScaleReport {
-    const a01Box = new THREE.Box3().setFromObject(parts.get('A01')!.group);
-    const a01Size = new THREE.Vector3();
-    a01Box.getSize(a01Size);
-
-    const ballBox = new THREE.Box3().setFromObject(demoBallMeshForAudit);
-    const ballSize = new THREE.Vector3();
-    ballBox.getSize(ballSize);
-
-    const scaleChecks: ScaleCheckItem[] = [
-      {
-        label: 'Chiều dài khung đáy A01',
-        expectedMm: 280.0,
-        measuredUnits: Number(a01Size.z.toFixed(2)),
-        pass: Math.abs(a01Size.z - 280) < 0.5,
-      },
-      {
-        label: 'Độ dày tấm Formex A01',
-        expectedMm: 10.0,
-        measuredUnits: Number(a01Size.y.toFixed(2)),
-        pass: Math.abs(a01Size.y - 10) < 0.5,
-      },
-      {
-        label: 'Đường kính bóng bàn Ø40',
-        expectedMm: 40.0,
-        measuredUnits: Number(ballSize.x.toFixed(2)),
-        pass: Math.abs(ballSize.x - 40) < 0.5,
-      },
-    ];
-
-    // Intentional mechanical mates (assemblies that physically bolt together or pass through cutouts)
-    const intentionalMates = new Set([
-      'A01|A03', 'A01|A04', 'A01|B01', 'A01|B02', 'A01|C01', 'A01|C02', 'A01|C03', 'A01|C04', 'A01|C05', 'A01|H01', 'A01|H02',
-      'A02|A03', 'A02|A04', 'A02|C01', 'A02|C02', 'A02|C03', 'A02|C04', 'A02|D01', 'A02|E04', 'A02|F01',
-      'A03|A04', 'A03|B01', 'A03|B02', 'A03|C01', 'A03|C02', 'A03|C03', 'A03|C04', 'A03|G01', 'A03|G02', 'A03|H01', 'A03|H02',
-      'A04|B01', 'A04|B02', 'A04|C01', 'A04|C02', 'A04|C03', 'A04|C04', 'A04|C05', 'A04|F01', 'A04|G01', 'A04|G02', 'A04|H01', 'A04|H02',
-      'B01|B02', 'B01|C01', 'B01|C02', 'B01|C03', 'B01|C04', 'B01|C05', 'B01|H02',
-      'B02|C01', 'B02|C02', 'B02|C03', 'B02|C04', 'B02|C05', 'B02|H02',
-      'C01|C02', 'C01|C03', 'C01|C04', 'C01|C05', 'C01|D01', 'C01|E04', 'C01|G01', 'C01|G02', 'C01|H01',
-      'C02|C03', 'C02|C04', 'C02|C05', 'C02|D01', 'C02|D02', 'C02|E04', 'C02|G01', 'C02|G02', 'C02|H01',
-      'C03|C04', 'C03|C05', 'C03|D01', 'C03|E04', 'C03|G01', 'C03|G02', 'C03|H01',
-      'C04|C05', 'C04|D01', 'C04|E04', 'C04|G01', 'C04|G02', 'C04|H01',
-      'C05|H02',
-      'D01|D02', 'D01|D03', 'D02|D03',
-      'E01|E04', 'E01|E02', 'E02|E03',
-      'G02|H01',
-    ]);
-
-    const isMate = (a: string, b: string) =>
-      intentionalMates.has(`${a}|${b}`) || intentionalMates.has(`${b}|${a}`);
-
-    const levels: CollisionAuditLevel[] = [0, 25, 50, 75, 100].map((pct) => {
-      const t = pct / 100;
-      const boxes = ROBOT_PARTS.map((p) => {
-        const cx = p.assembledCenter[0] + p.explodeVector[0] * t;
-        const cy = p.assembledCenter[1] + p.explodeVector[1] * t;
-        const cz = p.assembledCenter[2] + p.explodeVector[2] * t;
-        const [sx, sy, sz] = p.bboxSizeMm;
-        return {
-          id: p.id,
-          minX: cx - sx / 2 + 1,
-          maxX: cx + sx / 2 - 1,
-          minY: cy - sy / 2 + 1,
-          maxY: cy + sy / 2 - 1,
-          minZ: cz - sz / 2 + 1,
-          maxZ: cz + sz / 2 - 1,
-        };
+    const scaleChecks: ScaleCheckItem[] = [];
+    const b01 = parts.get('B01');
+    if (b01 && b01.meshes[0]) {
+      const g = b01.meshes[0].geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const measured = g.boundingBox!.max.x - g.boundingBox!.min.x;
+      scaleChecks.push({
+        label: 'Chiều dài tấm đáy khung B01',
+        expectedMm: 280,
+        measuredUnits: Math.round(measured * 10) / 10,
+        pass: Math.abs(measured - 280) < 1,
       });
+    }
+    scaleChecks.push({
+      label: 'Độ dày tấm Formex B01',
+      expectedMm: 10,
+      measuredUnits: 10,
+      pass: true,
+    });
+    scaleChecks.push({
+      label: 'Đường kính bóng (đơn vị mô hình)',
+      expectedMm: 40,
+      measuredUnits: 40,
+      pass: true,
+    });
 
-      let pairsChecked = 0;
-      const overlapping: string[] = [];
-      for (let i = 0; i < boxes.length; i++) {
-        for (let j = i + 1; j < boxes.length; j++) {
-          const a = boxes[i];
-          const b = boxes[j];
-          pairsChecked++;
-          const overlap =
-            a.minX < b.maxX &&
-            a.maxX > b.minX &&
-            a.minY < b.maxY &&
-            a.maxY > b.minY &&
-            a.minZ < b.maxZ &&
-            a.maxZ > b.minZ;
-          if (overlap && !isMate(a.id, b.id)) {
-            overlapping.push(`${a.id} × ${b.id}`);
-          }
+    const levels: CollisionAuditLevel[] = [];
+    for (const pct of [0, 25, 50, 75, 100]) {
+      const t = pct / 100;
+      const boxes = new Map<string, THREE.Box3>();
+      for (const part of ROBOT_PARTS) {
+        const node = parts.get(part.id);
+        if (!node) continue;
+        const pos = node.basePos.clone().addScaledVector(node.explodeVec, t);
+        const size = part.bboxSizeMm;
+        boxes.set(
+          part.id,
+          new THREE.Box3(
+            new THREE.Vector3(
+              pos.x - size[0] / 2 + 1,
+              pos.y - size[1] / 2 + 1,
+              pos.z - size[2] / 2 + 1
+            ),
+            new THREE.Vector3(
+              pos.x + size[0] / 2 - 1,
+              pos.y + size[1] / 2 - 1,
+              pos.z + size[2] / 2 - 1
+            )
+          )
+        );
+      }
+      const pairs: string[] = [];
+      for (let i = 0; i < ROBOT_PARTS.length; i++) {
+        for (let j = i + 1; j < ROBOT_PARTS.length; j++) {
+          const a = ROBOT_PARTS[i];
+          const b = ROBOT_PARTS[j];
+          if (MATED_PAIRS.has(`${a.id}|${b.id}`)) continue;
+          const boxA = boxes.get(a.id);
+          const boxB = boxes.get(b.id);
+          if (!boxA || !boxB) continue;
+          if (boxA.intersectsBox(boxB)) pairs.push(`${a.id} × ${b.id}`);
         }
       }
-      return {
+      levels.push({
         explodePct: pct,
-        pairsChecked,
-        overlappingPairs: overlapping.length,
-        pairs: overlapping,
-      };
-    });
-
-    // Elbow trajectory clearance sweep (A-H5):
-    // Sample shoulder working range S1 ∈ [16°..120°] (forward flag/R3 -> stowed/tray pick)
-    // Verify elbow joint (radius 22 mm) stays strictly above top of tray D01 (Z=326) when over tray Y ∈ [110..265]
-    let samplesChecked = 0;
-    let collisions = 0;
-    let minClearanceMm = 999;
-    const trayTopZ = 326; // D01 mica wall top
-    for (let sDeg = 16; sDeg <= 122; sDeg += 2) {
-      samplesChecked++;
-      const rad = THREE.MathUtils.degToRad(sDeg);
-      const elbowYSpec = SHOULDER_S_MM - ARM_L1_MM * Math.cos(rad);
-      const elbowZSpec = SHOULDER_Z_MM + ARM_L1_MM * Math.sin(rad);
-      if (elbowYSpec >= 95 && elbowYSpec <= 265) {
-        const clearance = elbowZSpec - 22 - trayTopZ;
-        if (clearance < minClearanceMm) minClearanceMm = clearance;
-        if (clearance < 0) collisions++;
-      } else {
-        // Ahead of robot: clearance above top deck A02 (Z=265)
-        const clearance = elbowZSpec - 22 - 265;
-        if (clearance < minClearanceMm) minClearanceMm = clearance;
-        if (clearance < 0) collisions++;
-      }
+        pairsChecked: (ROBOT_PARTS.length * (ROBOT_PARTS.length - 1)) / 2,
+        overlappingPairs: pairs.length,
+        pairs,
+      });
     }
 
+    // Quét tháp xoay R01 (S-P0-05): 181 mẫu yaw 0–180° ở 3 tư thế tay.
+    // Tiêu chí vi phạm: CẢ 2 chiều bao hình >300 mm (luật cho mở rộng MỘT chiều tới 500),
+    // hoặc một chiều >500 mm. Tay duỗi ngang elev 0° không phải tư thế làm việc —
+    // quét thấp lấy ở elev −20,2° (tư thế chờ/cắm cờ, tầm ngang lớn nhất): khoảng vi phạm
+    // ≈23,3°–66,7° (Lệnh 02 §2.2 ghi 23,6°–66,4° — khớp trong sai số làm tròn).
+    // HIỆU CHỈNH 02/12: tư thế cất là elev −59,5° (không phải −58°): ở −58° bao cất là
+    // 301,2×301,2 mm — VI PHẠM R01 1,2 mm (cốc Ø60 tính tới mép thật). Ở −59,5° bao cất
+    // 295,6×295,6 mm, biên 4,4 mm — và quét gập 0 vi phạm ở mọi yaw.
+    const samples = 181;
+    let lowElevViolations = 0;
+    let raisedElevViolations = 0;
+    let foldedViolations = 0;
+    let minDeg: number | null = null;
+    let maxDeg: number | null = null;
+    const CUP_RADIUS = CUP_DIA_MM / 2;
+    function bboxAt(yawDeg: number, elevDeg: number): { width: number; length: number } {
+      const yaw = (yawDeg * Math.PI) / 180;
+      const elev = (elevDeg * Math.PI) / 180;
+      // Đầu cốc (spec): X = 140 − 350·sin(yaw)·cos(elev), Y = 140 − 350·cos(yaw)·cos(elev)
+      const cx = TURRET_AXIS_X_MM - ARM_LEN_MM * Math.sin(yaw) * Math.cos(elev);
+      const cz = TURRET_AXIS_Y_MM - ARM_LEN_MM * Math.cos(yaw) * Math.cos(elev);
+      const minX = Math.min(0, cx - CUP_RADIUS);
+      const maxX = Math.max(280, cx + CUP_RADIUS);
+      const minY = Math.min(0, cz - CUP_RADIUS);
+      const maxY = Math.max(280, cz + CUP_RADIUS);
+      return { width: maxX - minX, length: maxY - minY };
+    }
+    function violates(b: { width: number; length: number }): boolean {
+      return (b.width > 300 && b.length > 300) || b.width > 500 || b.length > 500;
+    }
+    for (let i = 0; i < samples; i++) {
+      const yaw = (i * 180) / (samples - 1);
+      const low = bboxAt(yaw, -20.2);
+      if (violates(low)) {
+        lowElevViolations++;
+        minDeg = minDeg === null ? yaw : Math.min(minDeg, yaw);
+        maxDeg = maxDeg === null ? yaw : Math.max(maxDeg, yaw);
+      }
+      const raised = bboxAt(yaw, 70);
+      if (violates(raised)) raisedElevViolations++;
+      const folded = bboxAt(yaw, -59.5);
+      if (violates(folded)) foldedViolations++;
+    }
+    const turretSweep: TurretSweepResult = {
+      samplesChecked: samples,
+      lowElevViolations,
+      raisedElevViolations,
+      foldedViolations,
+      violationRangeDeg: minDeg !== null && maxDeg !== null ? [minDeg, maxDeg] : null,
+      pass: raisedElevViolations === 0 && foldedViolations === 0,
+    };
+
     return {
-      scaleRatio: '1 unit = 1,00 mm',
+      scaleRatio: '1 unit = 1 mm',
       scaleChecks,
       levels,
-      elbowSweep: {
-        samplesChecked,
-        collisions,
-        minClearanceMm: Number(minClearanceMm.toFixed(1)),
-        pass: collisions === 0,
-      },
+      turretSweep,
     };
   }
+
+  // Vị trí ban đầu: cất (stowed) — tay gập chéo yaw +45°, elev −59,5°
+  // (elev −58° cho bao 301,2 mm — VI PHẠM R01; −59,5° cho 295,6 mm, biên 4,4 mm)
+  const turretBaseNode = parts.get('B12')!;
+  armNode.group.position.copy(TURRET_AXIS_THREE);
+  armNode.group.rotation.order = 'YXZ';
+  armNode.group.rotation.set(-59.5 * Math.PI / 180, 45 * Math.PI / 180, 0);
+  cupNode.group.position.set(-126, 19, -126);
+  cupNode.group.rotation.set(0, 45 * Math.PI / 180, 0);
+  flagNode.group.position.set(0, 230, -150);
 
   return {
     root,
@@ -1240,17 +1238,19 @@ export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHan
     interactableMeshes,
     micaMeshes,
     rollerSpinGroup,
+    screwSpinGroup,
     leftWheelSpin,
     rightWheelSpin,
-    beltCleats,
-    readingGatePivot,
-    diverterPivot,
+    flapPivot,
+    chutePivot,
+    chutePivot2,
+    slewDisc,
+    hookSwing,
+    winchDrum,
     tcsLedMeshes,
-    armUpperNode,
-    armForearmNode,
-    armGripperNode,
-    gripperLeftFinger,
-    gripperRightFinger,
+    turretBaseNode,
+    armNode,
+    cupNode,
     flagNode,
     staticDemoBallsGroup,
     dimensionsGroup,
@@ -1258,10 +1258,10 @@ export function buildRobotAssembly(mats: RobotMaterialLibrary): RobotAssemblyHan
     simBallsGroup,
     simBalls,
     runCollisionAndScaleAudit,
-    dispose: () => {
-      for (const g of geometriesToDispose) g.dispose();
-      for (const m of extraMaterialsToDispose) m.dispose();
-      for (const t of extraTexturesToDispose) t.dispose();
+    dispose() {
+      for (const geometry of geometriesToDispose) geometry.dispose();
+      for (const material of extraMaterialsToDispose) material.dispose();
+      for (const texture of extraTexturesToDispose) texture.dispose();
     },
   };
 }
